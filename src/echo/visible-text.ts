@@ -30,7 +30,12 @@ const BLOCK_TAGS = new Set(
 );
 const HIDDEN_TAGS = new Set(["script", "style"]);
 
-type Token = { text: string; end: number };
+export type Tag = { name: string; closing: boolean; attributes: string };
+
+/** A run of plain text or one piece of markup: its source and the text it shows. */
+export type Segment = { source: string; text: string; tag: Tag | null };
+
+type Token = { text: string; end: number; tag: Tag | null };
 
 function decodeEntity(match: string, body: string): string {
   if (!body.startsWith("#")) return NAMED_ENTITIES.get(body) ?? match;
@@ -73,30 +78,38 @@ function commentEnd(html: string, from: number): number {
 
 /** Reads the markup that starts at a "<". */
 function readMarkup(html: string, start: number): Token {
-  if (html.startsWith("<!--", start)) return { text: "", end: commentEnd(html, start) };
+  if (html.startsWith("<!--", start)) return { text: "", end: commentEnd(html, start), tag: null };
   const pattern = /<(\/?)([a-zA-Z][^\s/>]*|[!?])/y;
   pattern.lastIndex = start;
   const tag = pattern.exec(html);
-  if (!tag) return { text: "<", end: start + 1 };
+  if (!tag) return { text: "&lt;", end: start + 1, tag: null };
   const [, slash, rawName = ""] = tag;
   const name = rawName.toLowerCase();
   const end = tagEnd(html, pattern.lastIndex);
-  if (!slash && HIDDEN_TAGS.has(name)) return { text: " ", end: hiddenEnd(html, end, name) };
-  return { text: BLOCK_TAGS.has(name) ? " " : "", end };
+  const attributes = html.slice(pattern.lastIndex, end);
+  const read = { name, closing: slash === "/", attributes };
+  if (!slash && HIDDEN_TAGS.has(name)) {
+    return { text: " ", end: hiddenEnd(html, end, name), tag: read };
+  }
+  return { text: BLOCK_TAGS.has(name) ? " " : "", end, tag: read };
 }
 
-/** The text a mail app can show: title, preview line, then body, in document order. */
-export function visibleText(html: string): string {
-  const parts: string[] = [];
+export function* scanHtml(html: string): Generator<Segment> {
   let at = 0;
   while (at < html.length) {
     const open = html.indexOf("<", at);
     const textEnd = open === -1 ? html.length : open;
-    parts.push(html.slice(at, textEnd));
-    if (open === -1) break;
-    const token = readMarkup(html, open);
-    parts.push(token.text === "<" ? "&lt;" : token.text);
-    at = token.end;
+    const plain = html.slice(at, textEnd);
+    yield { source: plain, text: plain, tag: null };
+    if (open === -1) return;
+    const { text, end, tag } = readMarkup(html, open);
+    yield { source: html.slice(open, end), text, tag };
+    at = end;
   }
+}
+
+/** The text a mail app can show: title, preview line, then body, in document order. */
+export function visibleText(html: string): string {
+  const parts = Array.from(scanHtml(html), ({ text }) => text);
   return collapseWhitespace(decodeEntities(parts.join(""))).trim();
 }
