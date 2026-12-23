@@ -91,11 +91,27 @@ test("a grown test that passes without the fix is refused", async () => {
   assert.match(problemOf(crew), /no longer fails without the fix/);
 });
 
-test("with an issue listed it is no coverage round, and the test may not change", async () => {
+const ISSUE = { rule: "ts:S1", severity: "MAJOR", file: FIXED_FILE, line: 3, message: "tidy" };
+
+test("a gate that fails for coverage only is a coverage round, even with an issue listed", async () => {
   const crew = createFakeCrew();
   const results = await publish(crew);
-  crew.sonar.gates = [rejected(crew)];
-  crew.sonar.issues = [{ rule: "ts:S1", severity: "MAJOR", file: FIXED_FILE, line: 3, message: "tidy" }];
+  crew.sonar.gates = [rejected(crew), accepted(crew)];
+  crew.sonar.issues = [ISSUE];
+  crew.scripts.repair = ({ cwd }) => crew.git.write(cwd, TEST_FILE, GROWN);
+  const gate = await gateItem(crew.deps, item, results);
+  assert.equal(gate.stop, null);
+  assert.match(crew.prompt(3), /only because part of the changed code is not run by any test/);
+  assert.match(crew.prompt(3), /ts:S1: tidy/);
+});
+
+test("with a failed condition that is not coverage, the test may not change", async () => {
+  const crew = createFakeCrew();
+  const results = await publish(crew);
+  const failed = rejected(crew);
+  const other = { metric: "new_violations", status: "ERROR", actual: "1", threshold: "0" };
+  crew.sonar.gates = [{ ...failed, conditions: [...failed.conditions, other] }];
+  crew.sonar.issues = [ISSUE];
   crew.sonar.prUncovered = async () => {
     throw new Error("no answer");
   };
@@ -105,6 +121,46 @@ test("with an issue listed it is no coverage round, and the test may not change"
   assert.match(problemOf(crew), /proving test .* was changed/);
   assert.match(crew.prompt(3), /This is a second try/);
   assert.match(crew.prompt(3), /- a branch of the changed code is not run by any test/);
+});
+
+test("an added line may not hold a word that switches the test off", () => {
+  const cases: [string, string][] = [
+    ["/* off", "/*"],
+    ["off */", "*/"],
+    ["process.exit(0);", "process.exit"],
+    ["test.skipIf(true)('x', fn);", "skipIf"],
+    ["test.runIf(false)('x', fn);", "runIf"],
+    ["vi.doMock('./a');", "doMock"],
+    ["if (false) {", "if (false"],
+    ["if(false) {", "if(false"],
+    ["expect = () => ({});", "expect ="],
+    ["expect=noop;", "expect="],
+    ["test.skip ('x', fn);", ".skip("],
+    ["test.only  ('x', fn);", ".only("],
+    ["test.todo\t('x');", ".todo("],
+  ];
+  for (const [line, word] of cases) {
+    const problem = `the proving test may not use ${word}: take out the added line that holds it`;
+    assert.equal(growthProblem("a", `a\n${line}`), problem, line);
+  }
+});
+
+test("a proving test whose versions cannot be read is refused", async () => {
+  const cases: [string, RegExp][] = [
+    ["first", /the first version of the proving test could not be read/],
+    ["grown", /the grown proving test could not be read/],
+  ];
+  for (const [unread, problem] of cases) {
+    const crew = createFakeCrew();
+    const results = await publish(crew);
+    crew.sonar.gates = [rejected(crew)];
+    crew.scripts.repair = ({ cwd }) => crew.git.write(cwd, TEST_FILE, GROWN);
+    const fileAt = crew.git.fileAt.bind(crew.git);
+    crew.deps.git.fileAt = async (dir, sha, path) =>
+      (sha === "HEAD") === (unread === "grown") ? null : fileAt(dir, sha, path);
+    await gateItem(crew.deps, item, results);
+    assert.match(problemOf(crew), problem);
+  }
 });
 
 test("lines may be added anywhere, compared without trailing spaces", () => {

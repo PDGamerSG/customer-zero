@@ -69,7 +69,7 @@ async function issueText(deps: CrewDeps, prNumber: number, gate: GateStatus) {
   if (hasCoverageFailure(gate.conditions)) lines.push(...(await uncoveredLines(deps, prNumber)));
   return {
     problem: [`SonarQube rejected the change: ${failedConditions(gate)}`, ...lines].join("\n"),
-    coverage: issues.length === 0 && onlyCoverageFails(gate.conditions),
+    coverage: onlyCoverageFails(gate.conditions),
   };
 }
 

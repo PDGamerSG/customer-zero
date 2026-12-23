@@ -1,4 +1,21 @@
-const BANNED = [".skip(", ".only(", ".todo(", "vi.mock("];
+const BANNED = [
+  ".skip(",
+  ".only(",
+  ".todo(",
+  "vi.mock(",
+  "/*",
+  "*/",
+  "process.exit",
+  "skipIf",
+  "runIf",
+  "doMock",
+  "if (false",
+  "if(false",
+  "expect =",
+  "expect=",
+];
+/** A space before the bracket calls the same thing. */
+const SPACED_CALL = /\.(skip|only|todo)\s+\(/g;
 const SHRUNK = "the proving test may only grow: a line of the first version is gone or changed; put it back";
 
 function linesOf(text: string): string[] {
@@ -20,6 +37,7 @@ function addedLines(first: string[], grown: string[]): string[] | null {
 export function growthProblem(first: string, grown: string): string | null {
   const added = addedLines(linesOf(first), linesOf(grown));
   if (added === null) return SHRUNK;
-  const word = BANNED.find((banned) => added.some((line) => line.includes(banned)));
+  const lines = added.map((line) => line.replaceAll(SPACED_CALL, ".$1("));
+  const word = BANNED.find((banned) => lines.some((line) => line.includes(banned)));
   return word ? `the proving test may not use ${word}: take out the added line that holds it` : null;
 }

@@ -11,7 +11,7 @@ export function hasCoverageFailure(conditions: GateCondition[]): boolean {
   return failedMetrics(conditions).some((metric) => COVERAGE_METRICS.has(metric));
 }
 
-/** True when coverage is all the gate refuses; SonarQube's issues are asked for apart. */
+/** True when coverage is all the gate refuses; an open issue it does not refuse changes nothing. */
 export function onlyCoverageFails(conditions: GateCondition[]): boolean {
   const failed = failedMetrics(conditions);
   return failed.length > 0 && failed.every((metric) => COVERAGE_METRICS.has(metric));

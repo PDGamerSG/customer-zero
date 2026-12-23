@@ -25,7 +25,7 @@ About the target:
 Rules for this round:
 - Add test cases to `{{testFile}}` that render the same email with other values, so that the named lines and branches run, each with an assertion about what the reader sees.
 - Every `expect` has a message that starts with `customer-zero:`.
-- Do not remove or change any existing line of the test: only add lines. Do not use `.skip(`, `.only(`, `.todo(` or `vi.mock(`.
+- Do not remove or change any existing line of the test: only add lines. Do not use `.skip(`, `.only(`, `.todo(`, `skipIf`, `runIf`, `vi.mock(`, `doMock`, `process.exit`, `if (false`, block comments (`/*`, `*/`), and do not assign to `expect`.
 - Do not change any other file.
 - The test is published in a public pull request: keep comments and test names about the email only, and describe no security weakness.
 - No new dependencies, no suppression comments.
