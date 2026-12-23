@@ -1,0 +1,63 @@
+3 fixes merged, 4 need you, 0 things went wrong
+Good morning.
+
+Needs you
+5 parked items, in 4 groups.
+Text catalogue, every customer: Quotes make a placeholder print literally in "You must enter '{deleteMessage}' to proceed" (apps/remix/app/components/dialogs/admin-organisation-delete-dialog.tsx, apps/remix/app/components/dialogs/organisation-delete-dialog.tsx, apps/remix/app/components/dialogs/team-delete-dialog.tsx, apps/remix/a… (the rest is in the log)
+Text catalogue, every customer: Quotes make a placeholder print literally in "You must type '{deleteMessage}' to confirm" (apps/remix/app/components/dialogs/folder-delete-dialog.tsx, apps/remix/app/components/dialogs/organisation-email-domain-delete-dialog.tsx); an email render cannot prove it
+document-rejected.owner / missing-name: needs-person: A recipient can have an empty name (stored as an empty string rather than null), and then the document owner reads a preview and body that begin with a blank where the signer should be named ("has rejected the document ..."). The subject line, built in the same job, likewise ends at "R… (the rest is in the log)
+2 parked items for emoji-family: the app's own input rule refuses this customer's real name. Emails: organisation-invite.member, recipient-removed-from-document.recipient
+
+What went wrong tonight
+Nothing went wrong that we know of.
+
+Complaints received overnight
+The customers are invented. Every quote is from an email the crew rendered tonight.
+
+From: A customer with a rocket in the name
+About: document-rejected.owner
+Complaint: You wrote to me: "Zoë 🚀 O’Brien has rejected the document {documentName}" I am not a variable.
+The email now says: Zoë 🚀 O’Brien has rejected the document "Lease.pdf"
+Pull request: https://github.com/PDGamerSG/documenso/pull/13
+Gate and commit: passed d83fde71aef3e2cdfb425c033398f21d6d17bd6a
+
+From: A customer with a rocket in the name
+About: document-rejection-confirmed.recipient
+Complaint: You wrote to me: "You have rejected the document {documentName}" I am not a variable.
+The email now says: You have rejected the document "Lease.pdf"
+Pull request: https://github.com/PDGamerSG/documenso/pull/14
+Gate and commit: passed e1791ed4e31e0083f7b707e01c0435a477a0206c
+
+From: A customer with no name
+About: organisation-invite.member
+Complaint: You wrote to me: "by" There is a hole where I should be.
+The email now says: Accept http://localhost:3000/organisation/invite/tokenDecline http://localhost:3000/organisation/decline/token
+Pull request: https://github.com/PDGamerSG/documenso/pull/15
+Gate and commit: passed 6d556cf6c5d1b111415d2c7f3a2c5d3fad18a0d0
+
+The night, hour by hour
+Hour | Emails checked | Fixes merged | Restarts
+23 Dec, 20:00 IST | 40 | 1 | 0
+23 Dec, 21:00 IST | 0 | 2 | 0
+One email for one customer counts as one, in all its languages. Each pass counts it again.
+
+Numbers
+Run: night-20261223-152248
+Templates: 4
+Customers: 10
+Pairs rendered: 40
+Clean: 12
+Findings: 30
+Findings of rule empty-slot: 4
+Findings of rule raw-placeholder: 20
+Findings of rule rejected-at-input: 4
+Findings of rule sample-default-leak: 2
+Fixes merged: 3
+Failed fixes: 0
+Fixes rejected by the gate: 0
+Parked for a person: 5
+Restarts seen: 0
+True working time: 0h 15m 55s
+Money spent: $1.5090 (fix results with no cost recorded: 0)
+52 hostile checks passed, 5 kinds of finding held for private review
+This report is an email too. We rendered it for 10 awkward readers before saving it: 10 of 10 came out whole.
