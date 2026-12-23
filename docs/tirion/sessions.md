@@ -12,7 +12,7 @@ Tirion wrote the code in `src/`, `adapters/` and `test/`. Each session below is 
 | `sess_8a307ecdbc40f0e3` | Git, GitHub and SonarQube tools | #6 | 1 | 1 success | $0.65 |
 | `sess_b9b0e983977fdf3d` | Checks for typed text that could abuse an email | #4 | 3 | 1 permission_fail, 2 success | $1.55 |
 | `sess_40b6a860b7fee4dc` | Judge, Builder, Gatekeeper, proof card | #6 | 1 | 1 permission_fail | $1.28 |
-| `sess_78cdaf921db3a0a0` | Findings of our own SonarQube scans | #5 | 6 | 5 success, 1 permission_fail | $2.17 |
+| `sess_78cdaf921db3a0a0` | Findings of the project's own SonarQube scans | #5 | 6 | 5 success, 1 permission_fail | $2.17 |
 | `sess_78be914193ac7f22` | Durable task on Omega, kill test | #6 | 1 | 1 permission_fail | $1.33 |
 | `sess_84caee3d070352b5` | Recount: checks a night from its log | #11 | 3 | 1 incomplete, 1 cancelled, 1 success | $1.60 |
 | `sess_05851ca13f9935aa` | Supervisor: restarts the night, planned kill | #9 | 2 | 2 success | $1.38 |
@@ -25,6 +25,7 @@ Tirion wrote the code in `src/`, `adapters/` and `test/`. Each session below is 
 | `sess_713bacda92aac8cb` | Verify: padding, and findings on other emails | #22 | 1 | 1 permission_fail | $0.41 |
 | `sess_91966b9437857c4c` | Report count, filter for the Judge's reason | #22 | 1 | 1 permission_fail | $0.29 |
 | `sess_71f8fa5c0374e533` | SonarQube finding S8786 on #22 | #22 | 1 | 1 permission_fail | $0.09 |
+| `sess_9910116025802857` | Recount of the committed runs, as a test | #24 | 1 | 1 permission_fail | $0.21 |
 
 The website (#21) was written in five more sessions: `sess_33e4da02b5e123f3`, `sess_ba5263cc108ab2d0`, `sess_c44ac0bbf3cdace1`, `sess_8c4c1663508aed47` and `sess_599c002c7c005b2a`.
 
