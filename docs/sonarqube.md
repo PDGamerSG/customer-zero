@@ -23,7 +23,11 @@ The workflow file is outside the scanned folders since pull request 3. The two f
 ## What it refused from the crew
 In a trial on 23 December, the gate refused [the crew's second fix](https://github.com/PDGamerSG/documenso/pull/3): 0% coverage on new code, where 80% is needed. The Gatekeeper sent it back to the Builder twice. No new commit came of it, the gate refused the same commit each time, and the crew left it for a person.
 
-The fault was in our setup, not in the fix. The fork's workflow ran the tests but did not send their coverage to SonarQube, so any fix with 20 or more new lines had to fail. We are changing the workflow, not the gate.
+The fault was in our setup, not in the fix. The fork's workflow ran the tests but did not send their coverage to SonarQube, so any fix with 20 or more new lines had to fail. We changed the workflow in [fork pull request 4](https://github.com/PDGamerSG/documenso/pull/4), before the night. We did not change the gate.
+
+In the official night the gate checked eight commits. It passed four, which were merged, and refused four: two tries each on pull requests [9](https://github.com/PDGamerSG/documenso/pull/9) and [11](https://github.com/PDGamerSG/documenso/pull/11). Both had 66.7% coverage on new code. The Builder had one more try on each and did not raise the number, so the crew left both open for a person.
+
+This was a fault in our crew. No line was uncovered, only one side of a condition: the test rendered the email for the customer with no name and never for an ordinary one. On pull request 9, for example, SonarQube counts 1 new line, all of it covered, and 2 new conditions, 1 of them not covered. The Builder was given the percentage, and the crew's own code refuses any change to the proving test, so it had no way to pass.
 
 ## What the agents may not do
 - The crew reads SonarQube's public results. It holds no SonarQube token, so it cannot change the status of an issue or the gate.
