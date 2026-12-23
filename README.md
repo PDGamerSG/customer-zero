@@ -80,7 +80,7 @@ Hindi, Tamil, emoji and 60-letter names came through whole. The bugs are in empt
 
 Fork pull requests [9](https://github.com/PDGamerSG/documenso/pull/9) and [11](https://github.com/PDGamerSG/documenso/pull/11) were refused twice each, at 66.7% coverage on new code. The gate was right. The crew's test showed the email only for the customer with no name, so half of the new condition was never run.
 
-The fault was in our design. The Builder was told the percentage, but the crew's own code refuses any change to that test. It had no way to pass, on any number of tries. Both pull requests stay open, as the night left them.
+The fault was in our design. The Builder was told the percentage, but the crew's own code refused any change to that test. It had no way to pass, on any number of tries. Both pull requests stay open, as the night left them.
 
 **What we changed after the night.** Tirion repaired the crew in [pull request 22](https://github.com/PDGamerSG/customer-zero/pull/22):
 
