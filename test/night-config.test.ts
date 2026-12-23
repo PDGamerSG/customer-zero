@@ -53,7 +53,8 @@ test("names branches with the default prefix or the target's own", () => {
   const named = (file: string) => branchOf(loadCrewTarget(file, {}).crew, item);
   assert.equal(named(targetFile), `customer-zero/${item.id}`);
   assert.equal(named(join(projectDir, "targets/documenso-followup.json")), `customer-zero-followup/${item.id}`);
-  for (const branchPrefix of ["next", "a../", "a b/", "Next/", "a/b/", `${"a".repeat(40)}/`, 1]) {
+  const base = (JSON.parse(readFileSync(targetFile, "utf8")) as { baseBranch: string }).baseBranch;
+  for (const branchPrefix of ["-next/", `${base}/`, "next", "a../", "a b/", "Next/", "a/b/", `${"a".repeat(40)}/`, 1]) {
     const file = written({ ...documenso.crew, branchPrefix });
     assert.throws(() => loadCrewTarget(file, {}), /"crew\.branchPrefix"/, String(branchPrefix));
   }

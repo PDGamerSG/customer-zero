@@ -64,8 +64,10 @@ async function testProblem(context: Context): Promise<string | null> {
     return `the proving test ${prove.testFile} was changed; put it back as it was`;
   }
   const first = await deps.git.fileAt(dir, prove.testSha, prove.testFile);
+  if (first === null) return "the first version of the proving test could not be read";
   const grown = await deps.git.fileAt(dir, "HEAD", prove.testFile);
-  return growthProblem(first ?? "", grown ?? "") ?? failsWithoutFix(context, grown ?? "");
+  if (grown === null) return "the grown proving test could not be read";
+  return growthProblem(first, grown) ?? failsWithoutFix(context, grown);
 }
 
 async function checkFiles(context: Context): Promise<Outcome> {

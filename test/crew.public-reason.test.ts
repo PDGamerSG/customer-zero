@@ -34,6 +34,41 @@ test("every listed topic is dropped", () => {
   }
 });
 
+test("spaced, dashed, broken and inflected forms are dropped", () => {
+  const sentences = [
+    "The sign up form accepts it.",
+    "They sign in there.",
+    "They sign on there.",
+    "Users who logged in see it.",
+    "It fails while logging in.",
+    "It shows when one logs in.",
+    "The sign\u2011on copies it.",
+    "The sign\u2010in copies it.",
+    "They log\nin there.",
+    "The identity\nprovider sends it.",
+    "The single\nsign-on copies it.",
+    "Authentication with a password works.",
+    "The app authenticates them.",
+    "An authenticated user sees it.",
+    "The password is shown.",
+    "It fails when signing in.",
+    "Both logins and signups show it.",
+  ];
+  for (const sentence of sentences) {
+    assert.equal(publicReason(`${FIRST} ${sentence} ${LAST}`), `${FIRST} ${LAST}`, sentence);
+  }
+});
+
+test("words that only contain a topic are kept", () => {
+  for (const sentence of ["The signing invite shows a blank.", "The dialog in the email is empty."]) {
+    assert.equal(publicReason(sentence), sentence);
+  }
+});
+
+test("an admin's name is still dropped, as accepted", () => {
+  assert.equal(publicReason("The team admin's name is missing."), HELD);
+});
+
 test("claim, sso and admin match as whole words or word starts only", () => {
   const reason = "The footer claims a lesson was missed. The badminton invite has no name.";
   assert.equal(publicReason(reason), reason);
