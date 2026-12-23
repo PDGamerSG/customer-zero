@@ -11,6 +11,8 @@ The tests, `plug-test` and `recount` need no settings. The variables below are o
 | `TIRION_TIMEOUT` | No, default 900 | Seconds for one Tirion run | `scripts/run-tirion.sh` |
 | `TIRION_MAX_REQUESTS` | No, default 60 | Model requests for one Tirion run | `scripts/run-tirion.sh` |
 
+`scripts/run-tirion.sh` holds two paths from the author's machine: the folder of Node.js 22 and the `tirion` program in `~/.local/bin`. Change them if yours are elsewhere.
+
 You also need Tirion signed in, and the GitHub command line tool `gh` signed in with access to your fork.
 
 ## Run it on your app
