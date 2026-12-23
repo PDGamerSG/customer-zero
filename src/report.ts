@@ -121,8 +121,8 @@ function fixRows(events: LoggedEvent[]): FixRow[] {
     const key = pairKey({ templateId, customerId });
     const earlier = (event: { data: PairData; line: number }) =>
       event.line < line && pairKey(event.data) === key;
-    const fix = succeeded.findLast(earlier)?.data;
-    const gate = gates.findLast(earlier)?.data;
+    const fix = succeeded.findLast((event) => earlier(event))?.data;
+    const gate = gates.findLast((event) => earlier(event))?.data;
     const status = gate?.passed ? "passed" : "failed";
     return {
       templateId,
