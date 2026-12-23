@@ -1,6 +1,5 @@
 #!/bin/bash
 # Copy of the script that starts every Tirion run of this project, for the build and for the crew.
-# Written by Claude Code during set-up on 23 December 2026. Everything it starts is Tirion.
 # Run one headless Tirion change through the signed-in Claude plan.
 # Usage: run-tirion.sh <repo-folder> <prompt-file>
 # Exits with Tirion's exit code. The last line printed is the result-file path.
