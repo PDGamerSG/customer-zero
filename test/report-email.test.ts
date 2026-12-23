@@ -396,30 +396,41 @@ test("long reasons and errors are cut between characters, without home folders",
   assert.equal(checkReportEmail(render, customers, quotedTexts(input)).whole, 10);
 });
 
-test("items of one customer with one reason become one entry, in the order of their first item", () => {
+test("report.md and the email count what needs you by one rule", () => {
   const refused = (field: string) => `the app's own input rule refuses this customer's real name (field ${field})`;
   const parked = (line: number, templateId: string, customerId: string, reason: string) =>
     at(line, line, "parked", { templateId, customerId, itemId: String(line), reason });
   const events = [
     parked(1, "owner", "emoji-family", refused("userName")),
-    parked(2, "welcome", "tamil", refused("name")),
+    parked(2, "welcome", "tamil", "unsure"),
     parked(3, "invite", "emoji-family", refused("inviterName")),
     parked(4, "invite", "emoji-family", refused("userName")),
-    parked(5, "catalogue", "every customer", "Quotes print literally"),
+    parked(5, "bulk", "emoji-family", refused("userName")),
+    parked(6, "catalogue", "every customer", "Quotes print literally"),
+    parked(7, "catalogue", "every customer", "Other quotes print literally"),
+    parked(8, "catalogue", "every customer", "Same words"),
+    parked(9, "catalogue", "every customer", "Same words"),
   ];
   const input = inputOf(events);
   const { subject, text } = renderReportEmail(input, null, null);
-  assert.equal(subject, "0 fixes merged, 5 need you, 0 things went wrong");
-  assert.ok(
-    text.includes(
-      "Needs you\n5 items, in 3 groups.\n" +
-        "2 emails for emoji-family: the app's own input rule refuses this customer's real name. " +
-        "Emails: owner (userName), invite (inviterName, userName)\n" +
-        `welcome / tamil: ${refused("name")}\n` +
-        "Text catalogue, every customer: Quotes print literally\n",
-    ),
-    text,
-  );
+  const entries = [
+    `3 parked items for emoji-family: ${refused("userName")}. Emails: bulk, invite, owner`,
+    "welcome / tamil: unsure",
+    `invite / emoji-family: ${refused("inviterName")}`,
+    "Text catalogue, every customer: Quotes print literally",
+    "Text catalogue, every customer: Other quotes print literally",
+    "Text catalogue, every customer: 2 parked items: Same words",
+  ];
+  const section = text.split("\nNeeds you\n")[1]?.split("\n\n")[0]?.split("\n");
+  assert.deepEqual(section, ["9 parked items, in 6 groups.", ...entries]);
+
+  const markdown = renderReportMarkdown(input.data, input.details);
+  const table = markdown.split("## Needs you\n\n")[1]?.split("\n\n")[0]?.split("\n").slice(2) ?? [];
+  assert.equal(table.length, entries.length);
+  assert.match(markdown, /, 6 things need you\./);
+  assert.equal(subject, "0 fixes merged, 6 need you, 0 things went wrong");
+  assert.match(markdown, /- Parked for a person: 9\n/);
+  assert.match(text, /\nParked for a person: 9\n/);
   const render = (name: string | null) => renderReportEmail(input, name, null);
   assert.equal(checkReportEmail(render, customers, quotedTexts(input)).whole, 10);
 });

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -12,6 +12,7 @@ import { parseNightOptions } from "../src/crew/night-options.ts";
 import { drive, realTools, type Setup, type Tools } from "../src/crew/night-setup.ts";
 import { createQueue } from "../src/crew/queue.ts";
 import { loadCrewTarget } from "../src/crew/target-config.ts";
+import { recountRun } from "../src/recount.ts";
 import { readRunLog, type LoggedEvent } from "../src/runlog.ts";
 import { acquireDriverLock } from "../src/tools/driver-lock.ts";
 import { createNightCrew, HOSTILE, LANGS } from "./fakes/fake-night.ts";
@@ -158,6 +159,60 @@ test("a full night: one defect is fixed, one is guarded, and a second pass only 
   }
   assert.match(everyText(night.runs), /hostile checks passed, [1-9]\d* kinds? of finding held for private review/);
   assert.match(everyText(night.runs), /> All quiet\./);
+});
+
+function runDirOf(runs: string): string {
+  const [runId = ""] = readdirSync(runs);
+  return join(runs, runId);
+}
+
+test("a night leaves the report email beside the report, and prints its path", async () => {
+  const night = setUp(["--once"]);
+  assert.equal(await night.run(), 0);
+  const runDir = runDirOf(night.runs);
+  for (const name of ["report.md", "report.html", "report.txt"]) {
+    assert.ok(existsSync(join(runDir, name)), name);
+  }
+  assert.ok(night.lines.includes(`Report email: ${join(runDir, "report.html")}`));
+  assert.equal(dataOf(eventsOf(night.runs), "crew-error").length, 0);
+});
+
+test("a failing report email costs the night neither its report, its end nor its exit code", async () => {
+  const night = setUp(["--once"]);
+  const agentRun = night.tools.agent.run;
+  night.tools.agent.run = async (request) => {
+    // A folder where the email belongs, so that writing it fails.
+    if (basename(request.cwd) === "reporter") mkdirSync(join(runDirOf(night.runs), "report.html"));
+    return agentRun(request);
+  };
+  // The email asks for the customers after the report is written: keep the report of that moment.
+  const { customers } = night.setup;
+  let before = "";
+  Object.defineProperty(night.setup, "customers", {
+    get() {
+      const [runId] = readdirSync(night.runs);
+      const path = join(night.runs, runId ?? "", "report.md");
+      if (runId && existsSync(path)) before = readFileSync(path, "utf8");
+      return customers;
+    },
+  });
+
+  assert.equal(await night.run(), 0);
+  const report = readFileSync(join(runDirOf(night.runs), "report.md"), "utf8");
+  assert.match(report, /^# Morning report/);
+  assert.equal(report, before);
+  assert.equal(runState(night.state)["status"], "finished");
+  assert.match(night.lines.at(-1) ?? "", /^Report: .*report\.md$/);
+  assert.ok(night.lines.some((line) => line.includes("EISDIR") && line.includes(night.dir)));
+
+  const events = eventsOf(night.runs);
+  assert.deepEqual(dataOf(events, "crew-error"), [
+    { where: "report email", message: "The report email was not written (EISDIR)" },
+  ]);
+  assert.deepEqual(events.slice(-2).map(({ kind }) => kind), ["run-end", "crew-error"]);
+  const recount = recountRun({ events, skippedLines: [] }, report, 0, [HOSTILE.id]);
+  assert.equal(recount.checks.find(({ name }) => name === "report-matches-log")?.ok, true);
+  assert.equal(recount.eventsAfterEnd, 1);
 });
 
 test("an unfinished run is resumed, and the item in progress comes first", async () => {
