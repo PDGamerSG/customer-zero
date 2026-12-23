@@ -10,7 +10,7 @@ Nobody at Acme Legal is called Lucas Smith. He is a sample name in an email temp
 
 Customer Zero is for teams whose app sends signing, billing or invite emails. It renders every email for ten invented customers in four languages, finds the ones where a value did not come out whole, fixes the code, and proves the fix. It never sends an email.
 
-[Morning report](runs/night-20261223-084731/report.md) · [Run log](runs/night-20261223-084731/night.jsonl) · [Plan, committed before the start](runs/PLAN.md) · [SonarQube](https://sonarcloud.io/project/overview?id=PDGamerSG_customer-zero) · [The crew's pull requests](https://github.com/PDGamerSG/documenso/pulls?q=is%3Apr)
+[See the night in your browser](https://customer-zero.onrender.com/night.html) · [Website](https://customer-zero.onrender.com) · [Morning report](runs/night-20261223-084731/report.md) · [Run log](runs/night-20261223-084731/night.jsonl) · [Plan, committed before the start](runs/PLAN.md) · [SonarQube](https://sonarcloud.io/project/overview?id=PDGamerSG_customer-zero) · [The crew's pull requests](https://github.com/PDGamerSG/documenso/pulls?q=is%3Apr)
 
 ## Five minutes for judges
 
