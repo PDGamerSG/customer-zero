@@ -16,7 +16,10 @@ Tirion wrote the code in `src/`, `adapters/` and `test/`. Each session below is 
 | `sess_78be914193ac7f22` | Durable task on Omega, kill test | #6 | 1 | 1 permission_fail | $1.33 |
 | `sess_84caee3d070352b5` | Recount: checks a night from its log | #11 | 3 | 1 incomplete, 1 cancelled, 1 success | $1.60 |
 | `sess_05851ca13f9935aa` | Supervisor: restarts the night, planned kill | #9 | 2 | 2 success | $1.38 |
+| `sess_c40d3eaa3f793997` | Morning report as an email with a self-check | #15 | 3 | 1 incomplete, 2 success | $2.57 |
 | `sess_6fbcffad4a2c7394` | Night driver, passes, queue, report | #10 | 4 | 4 success | $5.63 |
+| `sess_dcd7a69b07b9bc3c` | Judge, Builder and Reporter as Omega agents | #13 | 3 | 1 permission_fail, 2 success | $2.75 |
+| `sess_d9611d0e8e371b57` | Grouped rows and counts in the report | #16 | 1 | 1 permission_fail | $0.39 |
 
 - Model: `claude-sonnet-5-6`. The cost is Tirion's own estimate at API prices. The runs were covered by a flat plan, so nobody was billed that amount.
 - `incomplete` means that Tirion could not finish its own last check, most often because the sandbox blocks a system command.

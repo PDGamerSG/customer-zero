@@ -20,6 +20,11 @@ The workflow file is outside the scanned folders since pull request 3. The two f
 
 **The lesson:** pull request 4 passed its own gate, and `main` was still red after the merge. A pull request is judged on its own new lines only. So a green pull request is not enough, and we read the gate of `main` after each merge as well.
 
+## What it refused from the crew
+In a trial on 23 December, the gate refused [the crew's second fix](https://github.com/PDGamerSG/documenso/pull/3): 0% coverage on new code, where 80% is needed. The crew sent it back to Tirion, and the gate refused it again. The crew did not merge it.
+
+The fault was in our setup, not in the fix. The fork's workflow ran the tests but did not send their coverage to SonarQube, so any fix with 20 or more new lines had to fail. We are changing the workflow, not the gate.
+
 ## What the agents may not do
 - The crew reads SonarQube's public results. It holds no SonarQube token, so it cannot change the status of an issue or the gate.
 - Tirion never sees a GitHub or SonarQube token. It starts with an emptied environment.

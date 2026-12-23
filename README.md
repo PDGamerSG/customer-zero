@@ -33,14 +33,14 @@ Two customers were added later: a Hindi name spelled with an invisible joiner, a
 | Postmaster | Lists the emails, customers and languages for the night | Plain code |
 | Sender | Renders them | Plain code |
 | Inspector | Checks that every value came out whole | Plain code |
-| Judge | Decides if a finding is a real defect, and names the line that causes it | Tirion |
-| Builder | Writes a test that fails, then the fix | Tirion |
+| Judge | Decides if a finding is a real defect, and names the line that causes it | Omega agent, Tirion as its model |
+| Builder | Writes a test that fails, then the fix | Omega agent, Tirion as its model |
 | Gatekeeper | Runs the tests again, opens the pull request, waits for SonarQube, sends failures back | Plain code |
-| Reporter | Writes the morning report from the log | Plain code |
+| Reporter | Sums up the morning report in three lines. Plain code writes the rest from the log | Omega agent, Tirion as its model |
 
 A rule finds each defect, not a model. The check compares two renders of the same email, one with markers and one with the customer's values.
 
-**Omega** runs each work item as a durable task with seven saved steps: judge, prove, fix, verify, publish, gate, merge. If the crew is killed, the next start skips the finished steps and repeats only the one that was cut. `test/kill.test.ts` kills a real process in the middle of a fix and checks this.
+**Omega** runs the three agents, and the Judge hands its work on as an Omega handoff. The night's log has a line for every handoff between roles, also when the Gatekeeper sends work back to the Builder because SonarQube said no. Omega also runs each work item as a durable task with seven saved steps: judge, prove, fix, verify, publish, gate, merge. If the crew is killed, the next start skips the finished steps and repeats only the one that was cut. `test/kill.test.ts` kills a real process in the middle of a fix and checks this.
 
 **SonarQube** decides what may be merged. It failed our own code first: see [docs/sonarqube.md](docs/sonarqube.md).
 
