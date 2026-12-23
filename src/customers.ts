@@ -24,7 +24,7 @@ function isText(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
 }
 
-function isKind(value: unknown): value is CustomerKind {
+export function isKind(value: unknown): value is CustomerKind {
   return KINDS.some((kind) => kind === value);
 }
 

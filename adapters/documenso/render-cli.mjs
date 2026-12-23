@@ -17,6 +17,10 @@ const FIXED_VALUES = {
   rejectionReason: "The date is wrong.",
 };
 
+/** Field kind to the target's own input rule. Other kinds have none. */
+const NAME_RULE = { file: "packages/lib/types/name.ts", schema: "ZNameSchema" };
+const INPUT_RULES = { senderName: NAME_RULE, otherName: NAME_RULE };
+
 class UsageError extends Error {}
 
 function pick(all, list, what) {
@@ -61,6 +65,25 @@ function dataFor(fields, customer) {
     return kind === "senderName" ? customer.name : FIXED_VALUES[kind];
   };
   return Object.fromEntries(Object.entries(fields).map(([key, kind]) => [key, value(kind)]));
+}
+
+/** A rule that cannot be loaded stops the run: "unknown" would hide it. */
+async function loadInputRules(target) {
+  const loaded = new Map();
+  for (const [kind, { file, schema }] of Object.entries(INPUT_RULES)) {
+    const rule = (await target.load(file))[schema];
+    if (typeof rule?.safeParse !== "function") throw new Error(`No ${schema} schema in ${file}`);
+    loaded.set(kind, rule);
+  }
+  return loaded;
+}
+
+function blockedAtInput(fields, values, rules) {
+  const blocked = ([key, kind]) => {
+    const rule = rules.get(kind);
+    return rule && values[key] !== null ? !rule.safeParse(values[key]).success : null;
+  };
+  return Object.fromEntries(Object.entries(fields).map((entry) => [entry[0], blocked(entry)]));
 }
 
 function markerData(fields) {
@@ -165,6 +188,8 @@ async function writeCaseLanguage(run, testCase, shared, lang) {
       customerId: customer.id,
       lang,
       values,
+      customerKind: customer.kind,
+      blockedAtInput: blockedAtInput(testCase.fields, values, run.inputRules),
       templateHash: createHash("sha256")
         .update(JSON.stringify([...shared.sources, customer]))
         .digest("hex"),
@@ -193,6 +218,7 @@ async function main() {
   const run = { options, render: await createRenderer(target), lines: 0, errors: 0 };
   const read = createReader(options.repo);
   try {
+    run.inputRules = await loadInputRules(target);
     for (const testCase of options.cases) {
       const shared = readCase(testCase, options.repo, read);
       for (const lang of options.langs) await writeCaseLanguage(run, testCase, shared, lang);
