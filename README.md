@@ -1,16 +1,80 @@
 # Customer Zero
 
-A night crew of AI agents that sends an app's emails to customers with awkward names, finds the emails where something did not come out right, fixes the code, and proves the fix.
+**A night crew that reads your app's emails before your customers do, and fixes the code behind the broken ones.**
 
-Entry for the WeMakeDevs **Night Shift** hackathon (17 to 23 December 2026). Work in progress: this README is filled in as the project is built.
+Reject a contract in [documenso](https://github.com/documenso/documenso), an open-source signing app with 16,000 stars, and its email template gives you this title and preview line:
 
-## Tools
+> You have rejected the document {documentName}
 
-- **Tirion** writes the project code and every fix.
-- **Omega** runs the crew and saves its progress, so a killed run resumes without repeating finished work.
-- **SonarQube Cloud** gates every change.
-- **Claude Code** was used to plan, set up, review and test. It is not the main build tool.
+Add a signer without typing a name, and the code they need arrives like this:
+
+> Hi , you need to enter a verification code to complete the document "Lease.pdf".
+
+Customer Zero is for teams whose app sends signing, billing or invite emails. It renders the app's emails for a set of invented customers, finds the ones where a value did not come out whole, fixes the code, and proves the fix. It renders emails. It never sends one.
+
+> **Status, 23 December 2026:** the crew is being built today for the WeMakeDevs Night Shift hackathon. The six-hour run has not happened yet. Results will be added here from its log.
+
+## What it finds
+
+| What the customer gets | Who gets it |
+|---|---|
+| `You have rejected the document {documentName}` | Everyone who rejects a document |
+| `Hi , you need to enter a verification code` | Any signer who was added without a name |
+| `Lucas Smith has invited you to sign`, a sample name left in the template | Rare: only when the sender's account has no name |
+
+Our first pass rendered 38 emails for 8 customers in 4 languages, 1,216 in all, in under 35 seconds. It gave 296 findings, which are 18 work items. Hindi, Tamil, emoji and 60-letter names all came through whole. The bugs are in empty values and quoted placeholders.
+
+## How it works
+
+| Role | Job | Done by |
+|---|---|---|
+| Postmaster | Lists the emails, customers and languages for the night | Plain code |
+| Sender | Renders them | Plain code |
+| Inspector | Checks that every value came out whole | Plain code |
+| Judge | Decides if a finding is a real defect, and names the line that causes it | Tirion |
+| Builder | Writes a test that fails, then the fix | Tirion |
+| Gatekeeper | Runs the tests again, opens the pull request, waits for SonarQube, sends failures back | Plain code |
+| Reporter | Writes the morning report from the log | Plain code |
+
+A rule finds each defect, not a model. The check compares two renders of the same email, one with markers and one with the customer's values.
+
+**Omega** runs each work item as a durable task with seven saved steps: judge, prove, fix, verify, publish, gate, merge. If the crew is killed, the next start skips the finished steps and repeats only the one that was cut. `test/kill.test.ts` kills a real process in the middle of a fix and checks this.
+
+**SonarQube** decides what may be merged. It failed our own code first: see [docs/sonarqube.md](docs/sonarqube.md).
+
+## Try it
+
+Node 22.18 or later. No keys, no Docker, no target app.
+
+```bash
+npm ci --ignore-scripts
+npm test
+```
+
+## What we knew before the run
+
+We read the templates and rendered ten defects by hand before the crew existed, to see if the idea was worth a night. The report will count those apart from anything new.
+
+## Limits
+
+- One app so far. Each email needs a short adapter entry with the values that its caller passes. If the caller changes, the entry must change too.
+- It checks the email that the template produces. It does not check how a mail program shows it.
+- The fixes are small. The work is in finding them and proving them.
+- The crew merges into our own fork. Nothing has been sent to the documenso project.
+- When a fix would change what the app accepts, or the Judge is unsure, the crew stops and asks.
+
+Testing emails with missing and long values is not new: [Courier](https://www.courier.com/blog/test-courier-emails-ai-agent) describes it for its own templates. What we add is the failing test, the fix in the app's own code, and the gate.
+
+## Who wrote what
+
+| | |
+|---|---|
+| **Tirion** | The code in `src/`, `adapters/` and `test/`, and the crew's fixes. See the [session index](docs/tirion/sessions.md) |
+| **Claude Code** | Planning, throwaway prototypes that are not in this repository, prompts, reviews, `scripts/run-tirion.sh`, the documents, and opening pull requests |
+| **People** | The idea, the decisions, the accounts and the video |
+
+Tirion ran on `claude-sonnet-5-6`.
 
 ## Licence
 
-MIT
+MIT. The adapter in `adapters/documenso` repeats the values that documenso's own code passes to its templates. documenso, and our fork of it, are under AGPL-3.0.
