@@ -25,6 +25,8 @@ Read the template, the caller and the code between them. Decide one of:
 
 When unsure whether the value can occur, check the validation of the field (sign-up, single sign-on, recipient input) before deciding.
 
+Your reason is published in a public pull request. In it, describe the broken output and the code that causes it. If you notice a security weakness, the reason must not describe it: answer needs-person with the reason "needs a private look by a person".
+
 Change no file except one: write `customer-zero-verdict.json` in the root of the checkout:
 {"verdict": "...", "file": "path from the repo root", "line": 12, "reason": "one paragraph"}
 Here file and line are where the value is lost.

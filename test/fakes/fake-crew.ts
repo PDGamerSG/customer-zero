@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after } from "node:test";
-import type { CaseRender, CrewDeps } from "../../src/crew/types.ts";
+import type { CrewDeps } from "../../src/crew/types.ts";
 import type { Customer } from "../../src/customers.ts";
 import { openLedger } from "../../src/ledger.ts";
 import { createRunLog, readRunLog } from "../../src/runlog.ts";
@@ -10,10 +10,13 @@ import type { WorkItem } from "../../src/target.ts";
 import type { AgentRequest, AgentResult } from "../../src/tools/agent.ts";
 import { createFakeGit } from "./fake-git.ts";
 import { createFakeGitHub } from "./fake-github.ts";
+import { FIXED_FILE, renderAll, renderOne, type RenderInput, type World } from "./fake-render.ts";
 import { createFakeSonar } from "./fake-sonar.ts";
 
+export { FIXED_FILE, renderAll, renderOne };
+export type { RenderInput, World };
+
 export const TEST_FILE = "packages/email/tests/customer-zero-welcome-abcdef12.test.ts";
-export const FIXED_FILE = "packages/email/templates/welcome.tsx";
 
 export const item: WorkItem = {
   id: "abcdef1234567890",
@@ -40,34 +43,6 @@ const customers: Customer[] = [
   { id: "missing-name", kind: "awkward", name: null, note: "null" },
   { id: "ordinary", kind: "awkward", name: "Maria", note: "control" },
 ];
-
-/** What the fake target renders; the fake agent changes it as a fix would. */
-export type World = { broken: boolean };
-
-export type RenderInput = Parameters<CrewDeps["render"]>[0];
-
-export function renderOne(world: World, caseId: string, customerId: string, lang: string): CaseRender {
-  const hole = world.broken && customerId !== "ordinary";
-  const name = customerId === "ordinary" ? " Maria" : " there";
-  const greeting = hole ? "Hi ," : `Hi${name},`;
-  return {
-    caseId,
-    customerId,
-    lang,
-    text: `${greeting}\n\nWelcome.`,
-    html: `<body><p>${greeting}</p><p>Welcome.</p></body>`,
-    findings: hole ? [{ rule: "empty-slot", field: "name", evidence: "Hi ," }] : [],
-  };
-}
-
-export function renderAll(world: World, input: RenderInput): CaseRender[] {
-  const cases = input.caseId === null ? ["welcome", "invite"] : [input.caseId];
-  return cases.flatMap((caseId) =>
-    input.customers.flatMap((customer) =>
-      input.langs.map((lang) => renderOne(world, caseId, customer, lang)),
-    ),
-  );
-}
 
 export type Step = "judge" | "prove" | "fix" | "repair";
 type Script = (request: AgentRequest) => Partial<AgentResult> | void;

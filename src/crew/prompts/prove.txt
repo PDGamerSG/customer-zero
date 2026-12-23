@@ -24,6 +24,7 @@ Write exactly one new file, `{{testFile}}`, that renders this template with the 
 - Every `expect` has a message that starts with `customer-zero:`, for example `expect(text, 'customer-zero: greeting has a name').not.toContain('Hi ,')`.
 - The assertion must describe what a good email looks like for the reader, must not depend on the wording of one particular fix, and must fail now.
 - Run it with: `{{command}}`
+- The test is published in a public pull request: keep comments and test names about the email only, and describe no security weakness.
 - Do not fix the defect. Change no other file.
 
 Do not use the network. Do not install packages. Never read or touch `.npmrc` or `.env*`. Do not run `git commit` or `git push` (the crew commits). When running node, start with `export PATH="{{nodeFolder}}:$PATH";` in exactly that form.
