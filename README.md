@@ -51,6 +51,16 @@ npm ci --ignore-scripts
 npm test
 ```
 
+With Tirion, a clone of the target app and its SonarQube project set up, the crew starts with:
+
+```bash
+npm run night -- --plug-after 10 -- --target targets/documenso.json --hours 6
+```
+
+The first part is for the supervisor. It starts the crew again if it dies. `--plug-after 10` makes it kill the crew once, on purpose, from minute 10 on, in the middle of a fix. If no fix comes up for 40 minutes, it kills during another step and says so. The plan is written down before the kill. Leave the option out for a night without a planned kill.
+
+`npm run recount -- runs/<id>` counts a finished night again from its log alone: the hours, the restarts, steps that ran twice, pull requests per item, and whether each merge had a passed gate.
+
 ## What we knew before the run
 
 We read the templates and rendered ten defects by hand before the crew existed, to see if the idea was worth a night. The report will count those apart from anything new.
