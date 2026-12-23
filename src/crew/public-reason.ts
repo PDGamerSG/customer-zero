@@ -5,7 +5,6 @@ const PRIVATE_TOPICS = [
   // log in and login, but not "dialog in".
   String.raw`\blog(?:s|ged|ging)?[\s\p{Pd}]*ins?\b`,
   String.raw`\b(?:un|re)?authenticat`,
-  String.raw`\bpassword`,
   String.raw`\bsso\b`,
   "oauth",
   "openid",

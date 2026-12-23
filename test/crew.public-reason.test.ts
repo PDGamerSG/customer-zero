@@ -50,7 +50,6 @@ test("spaced, dashed, broken and inflected forms are dropped", () => {
     "Authentication with a password works.",
     "The app authenticates them.",
     "An authenticated user sees it.",
-    "The password is shown.",
     "It fails when signing in.",
     "Both logins and signups show it.",
   ];
@@ -63,6 +62,15 @@ test("words that only contain a topic are kept", () => {
   for (const sentence of ["The signing invite shows a blank.", "The dialog in the email is empty."]) {
     assert.equal(publicReason(sentence), sentence);
   }
+});
+
+test("a password email defect is kept", () => {
+  const reason = "A user with no name receives a password-changed email whose greeting is empty.";
+  assert.equal(publicReason(reason), reason);
+});
+
+test("password with sign-up is still dropped", () => {
+  assert.equal(publicReason("Password sign-up requires a name."), HELD);
 });
 
 test("an admin's name is still dropped, as accepted", () => {
