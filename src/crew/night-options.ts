@@ -16,7 +16,7 @@ export const HELP = `node src/night.ts --target <file> [options]
   --pass-minutes <n>   time from the start of one pass to the next (default 15)
   --customers <file>   customer list (default customers/customers.json)
   --cases <a,b>        only these cases
-  --once               one pass, then the report, then exit
+  --once               one pass, restarts included, then the report, then exit
   --dry-run            render, inspect and judge only
   --help               show this text
 

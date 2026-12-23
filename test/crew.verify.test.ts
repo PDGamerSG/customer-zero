@@ -174,6 +174,22 @@ test("a finding open on another case before the fix does not fail the fix", asyn
   assert.match(await controlProblem("invite", was, stray), /before: Bye\nafter: Goodbye/);
 });
 
+/** Case A is the item's "welcome"; case B is "invite", with the same rule and field open before. */
+const OPEN_ON_B = { lines: ["Open {name}", "Bye"], findings: [RAW] };
+
+test("output of another case that keeps its finding may not change", async () => {
+  const is = { lines: ["Open {name}", "Goodbye"], findings: [RAW] };
+  assert.match(
+    await controlProblem("invite", OPEN_ON_B, is),
+    /^the output for invite for ordinary in en changed\.\nbefore: Bye\nafter: Goodbye$/,
+  );
+});
+
+test("another case may lose its finding when only the line that held it changes", async () => {
+  const is = { lines: ["Open a.pdf", "Bye"], findings: [] };
+  assert.equal(await controlProblem("invite", OPEN_ON_B, is), "");
+});
+
 test("a new finding on a control render fails", async () => {
   const clean = { lines: ["Open a.pdf"], findings: [] };
   const found = { lines: ["Open a.pdf"], findings: [RAW] };

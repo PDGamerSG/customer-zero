@@ -19,6 +19,7 @@ import { bootCrew, type Crew } from "./boot.ts";
 import { createStop, haltingAgent, openRun, runNight, STOPPED_EXIT, type Stop } from "./night-loop.ts";
 import { HELP, parseNightOptions, readLimits, type NightOptions } from "./night-options.ts";
 import { createCrewAgents, type RunAs } from "./omega-agents.ts";
+import { openPassRecord } from "./pass-record.ts";
 import { dryDir, logError, type DryRow, type Night } from "./pass.ts";
 import { createQueue } from "./queue.ts";
 import { writeReport } from "./reporter.ts";
@@ -146,6 +147,7 @@ function createNight(session: Session, run: Run, agent: Agent): Night {
     renderPass: tools.renderPass,
     maxItems: options.maxItems,
     ...(options.cases && { cases: options.cases }),
+    ...(options.once && !options.dryRun && { record: openPassRecord(stateDir) }),
     dryRun: options.dryRun,
     deadline,
     stopped: stop.stopped,
