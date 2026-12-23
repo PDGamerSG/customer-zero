@@ -1,11 +1,14 @@
 // Renders every case for every customer and language, one JSON line each (see src/target.ts).
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadCustomers } from "../../src/customers.ts";
 import { extractSampleDefaults } from "../../src/default-values.ts";
 import { markerFor } from "../../src/echo/window.ts";
+import { pathInside } from "../../src/safe-path.ts";
 import { bootTarget } from "./boot.mjs";
 import { cases } from "./cases.mjs";
 
@@ -31,6 +34,17 @@ function pick(all, list, what) {
   return all.filter((entry) => ids.includes(entry.id));
 }
 
+/** A file this run reads or writes must stay in our own folders or the temporary one. */
+function checkedPath(path, option) {
+  const temporary = tmpdir();
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  try {
+    return pathInside(path, [process.cwd(), root, temporary, realpathSync(temporary)]);
+  } catch (error) {
+    throw new UsageError(`--${option}: ${error.message}`);
+  }
+}
+
 /** Every path is made absolute here, before booting changes the working directory. */
 function readOptions() {
   const text = { type: "string" };
@@ -47,11 +61,11 @@ function readOptions() {
   });
   const missing = ["repo", "customers", "langs", "out"].filter((key) => !values[key]);
   if (missing.length > 0) throw new UsageError(`Missing option: --${missing.join(", --")}`);
-  const customers = loadCustomers(resolve(values.customers));
+  const customers = loadCustomers(checkedPath(values.customers, "customers"));
   return {
     repo: resolve(values.repo),
     target: values.target,
-    out: resolve(values.out),
+    out: checkedPath(values.out, "out"),
     langs: values.langs.split(","),
     cases: pick(cases, values.cases, "case"),
     customers: pick(customers, values["only-customers"], "customer"),
@@ -120,10 +134,13 @@ function componentSources(template, repo, read) {
   const imports = template.matchAll(/from\s+["']\.\.\/template-components\/([\w-]+)["']/g);
   const names = new Set(Array.from(imports, ([, name]) => name));
   return [...names]
-    .sort()
+    .sort((first, second) => {
+      if (first === second) return 0;
+      return first < second ? -1 : 1;
+    })
     .map((name) => `packages/email/template-components/${name}.tsx`)
     .filter((path) => existsSync(join(repo, path)))
-    .map(read);
+    .map((path) => read(path));
 }
 
 /** What all lines of a case share. A problem here becomes the error of each of those lines. */
