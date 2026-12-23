@@ -96,7 +96,7 @@ Hindi, Tamil, emoji and 60-letter names came through whole. The bugs are in empt
 
 Fork pull requests [9](https://github.com/PDGamerSG/documenso/pull/9) and [11](https://github.com/PDGamerSG/documenso/pull/11) were refused twice each, at 66.7% coverage on new code. The gate was right. The crew's test showed the email only for the customer with no name, so half of the new condition was never run.
 
-The fault was in my design. The Builder was told the percentage, but the crew's own code refused any change to that test. It had no way to pass, on any number of tries. Both pull requests stay open, as the night left them.
+The fault was in my design. The Builder was told the percentage, but the crew's own code refused any change to that test. It had no way to pass, on any number of tries. Both pull requests stay open, with the commits and gate results of the night.
 
 **The repair.** After the night, Tirion repaired the crew in [pull request 22](https://github.com/PDGamerSG/customer-zero/pull/22):
 
@@ -226,7 +226,7 @@ Other AI tools used: Claude Code, for planning, reviews, the documents, the vide
 - The fixes are small. The work is in finding them and proving them.
 - The crew merges into my own fork. Nothing has been sent to the documenso project.
 - When a fix would change what the app accepts, or the Judge is unsure, the crew stops and asks. documenso's own input rule refuses some real names, such as Hindi names with an invisible joiner. That is a product decision, so the crew leaves it to a person.
-- One sentence about the target app is withheld in 10 lines of the night's log and 1 line of its report, because it is still under review. No event and no number changed. [WITHHELD.md](runs/night-20261223-084731/WITHHELD.md) names the lines and gives the hashes of the original files.
+- One sentence about the target app is withheld in 10 lines of the night's log and 1 line of its report, because it is still under review. No event and no number changed. [WITHHELD.md](runs/night-20261223-084731/WITHHELD.md) names the lines and gives the hashes of the original files. The same sentence was replaced in the descriptions of fork pull requests 9, 11 and 12, one hour after the night.
 - Testing emails with missing and long values is not new: [Courier](https://www.courier.com/blog/test-courier-emails-ai-agent) describes it for its own templates. What this project adds is the failing test, the fix in the app's own code, and the gate.
 
 ## License
