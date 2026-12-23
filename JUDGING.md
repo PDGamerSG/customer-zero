@@ -48,4 +48,4 @@ The supervisor's plan and the kill are in [supervisor.jsonl](runs/night-20261223
 
 ## Known limits
 
-The [README](README.md#known-limits) lists them. In short: one app so far, and the real work of the night took 47 minutes.
+The [README](README.md#known-limits) lists them. In short: one app so far, and the real work of the night took 49 of its 375 minutes.

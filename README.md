@@ -54,12 +54,12 @@ The first three roles list and render the emails and check every value. The Judg
 
 ## The official night
 
-23 December 2026, 14:17 to 20:32 IST. The [plan](runs/PLAN.md) was committed before the start. Every number comes from the [run log](runs/night-20261223-084731/night.jsonl), and the crew wrote the [morning report](runs/night-20261223-084731/report.md) itself.
+23 December 2026, 14:17 to 20:32 IST. The [plan](runs/PLAN.md) was committed before the start. The numbers come from the [run log](runs/night-20261223-084731/night.jsonl), and the crew wrote the [morning report](runs/night-20261223-084731/report.md) itself.
 
 | | |
 |---|---|
 | Length of the run | 6 hours 15 minutes |
-| Emails read in the first pass | 1,520: 38 emails, 10 customers, 4 languages |
+| Emails read in the first pass | 1,520: 380 pairs of email and customer in the log, each in 4 languages |
 | Real defects the Judge sent to the Builder | 8 |
 | Pull requests opened | 6 |
 | Fixed, passed by SonarQube and merged | **4** |
@@ -77,6 +77,8 @@ The first three roles list and render the emails and check every value. The Judg
 | [10](https://github.com/PDGamerSG/documenso/pull/10) merged | `has been removed from the document "Lease.pdf" by an administrator.` | `recipient@example.com has been removed from the document "Lease.pdf" by an administrator.` |
 | [12](https://github.com/PDGamerSG/documenso/pull/12) merged | `Hi, (sender@example.com)` | `Hi, sender@example.com (sender@example.com)` |
 | [9](https://github.com/PDGamerSG/documenso/pull/9), [11](https://github.com/PDGamerSG/documenso/pull/11) refused | An invitation "by" nobody, and Lucas Smith again | Not merged. New code had 66.7% coverage, and the gate asks for 80% |
+
+How to read the log and the report: one item, `4d2a7e71d33503e0`, was judged at line 829 and again at line 1447. That is not a repeated step. A saved step belongs to one version of an email template, and pull request 7 had changed that template in between. The report's "320 clean" includes 6 pairs that were clean only after a fix, and its ledger line counts pairs, not items.
 
 Four merges is a small number. Each one needed a test that failed first, an unchanged email for the ordinary customer, and a passed gate on the exact commit. Of the parked items, 13 are one product question: the app's own input rule refuses some real names.
 
@@ -196,7 +198,7 @@ The website is a static site on Render, built from `site/` on `main` as [render.
 | `src/tools` | Tirion, git, GitHub and SonarQube, each behind one small interface |
 | `src/recount.ts`, `src/report.ts` | The recount and the morning report |
 | `adapters/documenso` | Lists and renders documenso's 38 emails |
-| `customers`, `targets` | The invented customers and the settings of a target app |
+| `customers`, `targets` | The 10 invented customers, 5 more for the hostile checks, and the settings of a target app |
 | `runs` | The plan, the official night and the follow-up runs |
 | `site` | The website and the night viewer |
 | `test` | The tests, with the kill test and its stand-ins |
@@ -226,7 +228,7 @@ Other AI tools used: Claude Code, for planning, reviews, the documents, the vide
 - The fixes are small. The work is in finding them and proving them.
 - The crew merges into my own fork. Nothing has been sent to the documenso project.
 - When a fix would change what the app accepts, or the Judge is unsure, the crew stops and asks. documenso's own input rule refuses some real names, such as Hindi names with an invisible joiner. That is a product decision, so the crew leaves it to a person.
-- One sentence about the target app is withheld in 10 lines of the night's log and 1 line of its report, because it is still under review. No event and no number changed. [WITHHELD.md](runs/night-20261223-084731/WITHHELD.md) names the lines and gives the hashes of the original files. The same sentence was replaced in the descriptions of fork pull requests 9, 11 and 12, one hour after the night.
+- One sentence about the target app is withheld in 10 lines of the night's log and 1 line of its report, because it is still under review. No event and no number changed. [WITHHELD.md](runs/night-20261223-084731/WITHHELD.md) names the lines and gives the hashes of the original files. The same sentence was replaced in the descriptions of fork pull requests 9, 11 and 12 later that evening.
 - Testing emails with missing and long values is not new: [Courier](https://www.courier.com/blog/test-courier-emails-ai-agent) describes it for its own templates. What this project adds is the failing test, the fix in the app's own code, and the gate.
 
 ## License
