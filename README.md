@@ -1,46 +1,60 @@
 # Customer Zero
 
-**A night crew that reads your app's emails before your customers do, and fixes the code behind the broken ones.**
+**Team PDGamerSG**
 
-A contract lands in your inbox:
+- Pallab Das ([@pdgamersg](https://github.com/PDGamerSG))
 
-> **Lucas Smith** on behalf of "Acme Legal" has invited you to sign
+Live link: [customer-zero.onrender.com](https://customer-zero.onrender.com/)
 
-Nobody at Acme Legal is called Lucas Smith. He is a sample name in an email template of [documenso](https://github.com/documenso/documenso), an open-source signing app with 16,000 stars. When the sender's account has no name, the email uses his. The crew found this, wrote a test that fails, fixed the template and merged the fix into our fork after SonarQube passed it: [pull request 7](https://github.com/PDGamerSG/documenso/pull/7).
+<p align="center">
+  <img src="docs/images/hero.png" width="760"
+       alt="The Customer Zero website. Headline: Read your app's emails before your customers do. Below it, an email that says Hi, then an empty red box, then you need to enter a verification code">
+</p>
 
-Customer Zero is for teams whose app sends signing, billing or invite emails. It renders every email for ten invented customers in four languages, finds the ones where a value did not come out whole, fixes the code, and proves the fix. It never sends an email.
+**Judges:** start with [JUDGING.md](JUDGING.md). It takes five minutes and needs no keys. You can also [see the night in your browser](https://customer-zero.onrender.com/night.html).
 
-[See the night in your browser](https://customer-zero.onrender.com/night.html) · [Website](https://customer-zero.onrender.com) · [Morning report](runs/night-20261223-084731/report.md) · [Run log](runs/night-20261223-084731/night.jsonl) · [Plan, committed before the start](runs/PLAN.md) · [SonarQube](https://sonarcloud.io/project/overview?id=PDGamerSG_customer-zero) · [The crew's pull requests](https://github.com/PDGamerSG/documenso/pulls?q=is%3Apr)
+A contract lands in your inbox: "**Lucas Smith** on behalf of "Acme Legal" has invited you to sign". Nobody at Acme Legal is called Lucas Smith. He is a sample name in an email template of [documenso](https://github.com/documenso/documenso), an open-source signing app with 16,000 stars. When the sender's account has no name, the email uses his.
 
-## Five minutes for judges
+Customer Zero is a night crew for teams whose app sends signing, billing or invite emails. It renders every email for ten invented customers in four languages, finds the ones where a value did not come out whole, fixes the code behind them, and proves the fix. It found Lucas Smith, wrote a test that fails, fixed the template, and merged the fix into a fork after SonarQube passed it: [pull request 7](https://github.com/PDGamerSG/documenso/pull/7). It never sends an email.
 
-Node 22.18 or later. No keys, no Docker, no target app.
+This repository holds the crew, the adapter for documenso, the website, and the full log of a 6 hour 15 minute run. I built it alone for the WeMakeDevs Night Shift hackathon, on 23 December 2026.
 
-```bash
-npm ci --ignore-scripts
-npm run plug-test                                  # kills a crew in the middle of a fix and starts it again
-npm run recount -- runs/night-20261223-084731      # counts the night again from its log
-npm test
+## Features
+
+| Feature | What it does |
+| --- | --- |
+| Email check | Renders 38 emails for 10 customers in 4 languages and checks with plain code that every value came out whole |
+| Judge | An Omega agent decides if a finding is a real defect and names the line that causes it |
+| Builder | Tirion writes a test that fails, then the fix |
+| Quality gate | Nothing merges until SonarQube passes the exact commit. A refusal goes back to the Builder, then to a person |
+| Crash recovery | Omega saves seven steps per item. After a kill, finished steps are skipped and only the cut step runs again |
+| Morning report | One page: what needs you, what went wrong, what was refused, and what customers get now |
+| Recount | `npm run recount` counts a finished night again from its log and compares the report with it |
+| Night viewer | A web page that draws a run log. The file stays in your browser |
+
+## How it works
+
+A rule finds each defect, not a model. The check compares two renders of the same email, one with markers and one with the customer's values. Then the agents take over.
+
+```mermaid
+flowchart LR
+  P["Postmaster, Sender, Inspector<br/>plain code"] -->|finding| J["Judge<br/>Omega agent"]
+  J -->|real defect| B["Builder<br/>Omega agent, Tirion"]
+  B -->|failing test and fix| G["Gatekeeper<br/>plain code"]
+  G -->|pull request| S{"SonarQube gate"}
+  S -->|refused| B
+  S -->|passed| M["Merge into the fork"]
+  J -->|unsure| H["A person"]
+  G -->|still refused| H
 ```
 
-`plug-test` uses stand-ins for Tirion, GitHub and SonarQube. The real kill is in the night's log:
+The first three roles list and render the emails and check every value. The Judge rules on each finding. The Builder writes the test and the fix. The Gatekeeper runs the tests again, opens the pull request and waits for SonarQube. A Reporter, also an Omega agent, sums up the morning report in three lines, and plain code writes the rest from the log. Tirion is the model behind all three agents.
 
-| In `night.jsonl` | Line |
-|---|---|
-| The fix starts | 1093 |
-| The crew is back, after `kill -9` | 1095 |
-| Judge and prove are skipped, because they were finished | 1096, 1097 |
-| The cut fix runs again | 1098 |
-| SonarQube passes a commit, then the merge | 1256, 1259 |
-| SonarQube refuses the same item twice, then it is parked | 1228, 1234, 1235 |
+[The architecture notes](docs/ARCHITECTURE.md) show each role, the seven saved steps and what happens after a kill. [The SonarQube page](docs/sonarqube.md) shows what the gate caught, first in this project's own code.
 
-The kill itself is in [supervisor.jsonl](runs/night-20261223-084731/supervisor.jsonl), written by the process that did it.
+## The official night
 
-One sentence about the target app is withheld in 10 lines of the log and 1 line of the report, because a person is still looking at it. No event and no number changed. [WITHHELD.md](runs/night-20261223-084731/WITHHELD.md) names the lines and gives the hashes of the original files.
-
-## What the night did
-
-23 December 2026, 14:17 to 20:32 IST. Every number here comes from the run log, and `npm run recount` checks the main ones again.
+23 December 2026, 14:17 to 20:32 IST. The [plan](runs/PLAN.md) was committed before the start. Every number comes from the [run log](runs/night-20261223-084731/night.jsonl), and the crew wrote the [morning report](runs/night-20261223-084731/report.md) itself.
 
 | | |
 |---|---|
@@ -68,21 +82,23 @@ Four merges is a small number. Each one needed a test that failed first, an unch
 
 Hindi, Tamil, emoji and 60-letter names came through whole. The bugs are in empty values and in placeholders between quotes.
 
-## What went wrong
+**What I knew before the run.** I had ten broken emails rendered by hand before the crew existed, to see if the idea was worth a night, and shaped the rules on them. So three of the four merged fixes were for defects I had already seen. Pull request 10 was new to me. The crew was not given that list. Two more fixes, pull requests [2](https://github.com/PDGamerSG/documenso/pull/2) and [6](https://github.com/PDGamerSG/documenso/pull/6), were merged in trials before the night. They are not counted above.
+
+### What went wrong
 
 - **The work ran out early.** The last fix was merged after 47 minutes. After that the crew only checked again every 15 minutes, as the plan had said it would. It adds no filler work.
-- **The crew's own check was too strict.** It refused two fixes for `You have rejected the document {documentName}`, a line that everyone who rejects a document gets. The code of both fixes looks right. In one, the check compared the invisible padding behind the preview line. In the other, it blamed the fix for the same defect in a different email. Both stay open in the official result. A later run on the repaired crew fixed them, see below.
+- **The crew's own check was too strict.** It refused two fixes for `You have rejected the document {documentName}`, a line that everyone who rejects a document gets. In one, it compared the invisible padding behind the preview line. In the other, it blamed the fix for the same defect in a different email. Both stay parked in the official result. A later run on the repaired crew fixed them, see below.
 - **Pull request 7 fixes the headline only.** A sentence lower in the same email still starts with a gap when the sender has no name. The crew left that one for a person, because the cause is in the code that sends the email.
-- **We did not keep our own plan fully.** `runs/PLAN.md` says that nobody touches this repository's code during the run. We had Tirion write `npm run plug-test` and parts of the project site in separate folders, on their own branches, and we also wrote documents and cut the video. That work shared the machine and the Tirion plan with the crew. No code was merged to `main` in that time, and nobody touched the crew, its folder, the tagged code it ran or the fork.
+- **I did not keep my own plan fully.** `runs/PLAN.md` says that nobody touches this repository's code during the run. Tirion wrote `npm run plug-test` and parts of the website in that time, in separate folders and on their own branches. Documents and the video were made then too. That work shared the machine and the Tirion plan with the crew. No code was merged to `main` before the run ended, and nobody touched the crew, its folder, the tagged code it ran or the fork.
 - **The Judge once left no valid verdict.** The crew tried the item again and then left it for a person.
 
-## SonarQube said no, and our crew had no answer
+### SonarQube said no, and the crew had no answer
 
 Fork pull requests [9](https://github.com/PDGamerSG/documenso/pull/9) and [11](https://github.com/PDGamerSG/documenso/pull/11) were refused twice each, at 66.7% coverage on new code. The gate was right. The crew's test showed the email only for the customer with no name, so half of the new condition was never run.
 
-The fault was in our design. The Builder was told the percentage, but the crew's own code refused any change to that test. It had no way to pass, on any number of tries. Both pull requests stay open, as the night left them.
+The fault was in my design. The Builder was told the percentage, but the crew's own code refused any change to that test. It had no way to pass, on any number of tries. Both pull requests stay open, as the night left them.
 
-**What we changed after the night.** Tirion repaired the crew in [pull request 22](https://github.com/PDGamerSG/customer-zero/pull/22):
+**The repair.** After the night, Tirion repaired the crew in [pull request 22](https://github.com/PDGamerSG/customer-zero/pull/22):
 
 - The proving test now also shows the email for an ordinary name.
 - When SonarQube asks for more coverage, the Builder is told the file, the line and the branch that no test runs. It may then add test cases. Code checks that every line of the first test is still there.
@@ -90,7 +106,7 @@ The fault was in our design. The Builder was told the percentage, but the crew's
 
 SonarQube found a slow regular expression in that repair, and Tirion replaced it before the merge.
 
-**Then we let the repaired crew try again,** in two short runs from 20:52 to 21:15. They are not part of the night, and their results are not in the table above. All four refused fixes passed SonarQube on the first try and were merged as new pull requests:
+**The second try.** The repaired crew got the four refused items again, in two short runs from 20:52 to 21:15. They are not part of the night, and their results are not in the table above. All four fixes passed SonarQube on the first try and were merged as new pull requests:
 
 | Pull request | What the customer got | What they get now |
 |---|---|---|
@@ -101,77 +117,118 @@ SonarQube found a slow regular expression in that repair, and Tirion replaced it
 
 The gate refused nothing in these runs. So they do not show a refusal repaired within one run. They show that the night's refusals pointed at a fault, the crew was repaired, and the next run passed. The logs are in [runs/followup](runs/followup).
 
-## How it works
+## Screenshots
 
-```mermaid
-flowchart LR
-  P[Postmaster, Sender, Inspector<br/>plain code] -->|finding| J[Judge<br/>Omega agent]
-  J -->|real defect| B[Builder<br/>Omega agent, Tirion]
-  B -->|failing test and fix| G[Gatekeeper<br/>plain code]
-  G -->|pull request| S{SonarQube gate}
-  S -->|refused| B
-  S -->|passed| M[Merge into our fork]
-  J -->|unsure| H[A person]
-  G -->|still refused| H
-```
+Taken from the live site and from the crew's own report on 23 December 2026, at 1440 x 900.
 
-| Role | Job | Done by |
-|---|---|---|
-| Postmaster | Lists the emails, customers and languages for the night | Plain code |
-| Sender | Renders them | Plain code |
-| Inspector | Checks that every value came out whole | Plain code |
-| Judge | Decides if a finding is a real defect, and names the line that causes it | Omega agent, Tirion as its model |
-| Builder | Writes a test that fails, then the fix | Omega agent, Tirion as its model |
-| Gatekeeper | Runs the tests again, opens the pull request, waits for SonarQube, sends failures back | Plain code |
-| Reporter | Sums up the morning report in three lines. Plain code writes the rest from the log | Omega agent, Tirion as its model |
+<p align="center">
+  <img src="docs/images/night.png" width="860"
+       alt="The night viewer: 4 fixes merged, 10 left for you. A timeline with one row for each item, a line for the planned kill at 14:31, green stars for merges and red crosses for gate refusals">
+  <br><em>The official night, drawn from its log. The line at 14:31 is the planned kill.</em>
+</p>
 
-A rule finds each defect, not a model. The check compares two renders of the same email, one with markers and one with the customer's values.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/wall.png"
+         alt="A wall of small envelopes, one for each rendered email. The broken ones are red"></td>
+    <td width="50%"><img src="docs/images/report.png"
+         alt="The morning report as an email: 4 fixes merged, 10 need you, 8 things went wrong"></td>
+  </tr>
+  <tr>
+    <td><em>An early check with 8 customers: 1,216 emails, broken ones in red.</em></td>
+    <td><em>The morning report that the crew wrote.</em></td>
+  </tr>
+</table>
 
-**Omega** runs the three agents and their handoffs. It also runs each work item as a durable task with seven saved steps: judge, prove, fix, verify, publish, gate, merge. After a kill, the next start skips the finished steps and repeats only the one that was cut.
+## Tech stack
 
-**SonarQube** decides what may be merged, on the exact commit. A refusal goes back to the Builder, and if the repair is refused too, to a person. It failed our own code first: see [docs/sonarqube.md](docs/sonarqube.md).
+| Component | Purpose | License |
+| --- | --- | --- |
+| [Tirion](https://github.com/tirioncode/tirion) | Coding agent. Wrote the crew, and is the model behind its three agents | See its own terms |
+| [Omega core](https://github.com/future-agi/omega) 1.9.0 | Agents, handoffs, durable steps | Apache-2.0 |
+| [SonarQube Cloud](https://sonarcloud.io/project/overview?id=PDGamerSG_customer-zero) | Quality gate for this repository and for the fork | Hosted service |
+| Node.js 22 and TypeScript 7 | The crew. Node runs the TypeScript files directly | MIT, Apache-2.0 |
+| React 19 and Vite 8 | The website | MIT |
+| GSAP, Lenis, Base UI, Anek fonts | Motion, scrolling, controls and type on the website | See [notices](THIRD_PARTY_NOTICES.md) |
 
-## What we knew before the run
+## Quick start
 
-We rendered ten broken emails by hand before the crew existed, to see if the idea was worth a night, and shaped the rules on them. So three of the four merged fixes were for defects we had already seen. Pull request 10 was new to us. The crew was not given our list.
-
-Two more fixes, pull requests [2](https://github.com/PDGamerSG/documenso/pull/2) and [6](https://github.com/PDGamerSG/documenso/pull/6), were merged in trials before the night. They are not counted above.
-
-## Run it on your app
-
-You need Tirion, a clone of your app, and a SonarQube project for it.
-
-1. Describe the app in `targets/<app>.json`. Copy [targets/documenso.json](targets/documenso.json).
-2. Write an adapter that lists your emails and renders one with given values, like [adapters/documenso](adapters/documenso).
-3. Set `AGENT_CMD` to the full path of `scripts/run-tirion.sh` and `TARGET_NODE` to the Node program of your app. Then start the night:
+You need Node.js 22.18 or later and git. No keys, no Docker, no target app. If a step fails, see [the troubleshooting guide](docs/TROUBLESHOOTING.md).
 
 ```bash
-npm run night -- --plug-after 10 -- --target targets/documenso.json --hours 6
+git clone https://github.com/PDGamerSG/customer-zero.git
+cd customer-zero
+npm ci --ignore-scripts
+npm run plug-test                                  # kills a crew in the middle of a fix and starts it again
+npm run recount -- runs/night-20261223-084731      # counts the official night again from its log
 ```
 
-The first part is for the supervisor, which starts the crew again if it dies. `--plug-after 10` makes it kill the crew once, on purpose. Leave it out for a normal night.
+`plug-test` uses stand-ins for Tirion, GitHub and SonarQube. The kill, the processes and the saved steps are real.
 
-## Limits
+### Checks
+
+```bash
+npm run typecheck
+npm test
+```
+
+[CI](.github/workflows/ci.yml) runs the type check, the tests with coverage, the website build and the SonarQube scan on every pull request and on `main`.
+
+### Run it on your app
+
+You need Tirion, a clone of your app, and a SonarQube project for it. [The configuration page](docs/CONFIGURATION.md) has the steps. The official night was started like this:
+
+```bash
+npm run night -- --plug-after 10 -- --target targets/documenso.json --hours 6.25
+```
+
+### Deploy
+
+The website is a static site on Render, built from `site/` on `main` as [render.yaml](render.yaml) describes. The crew runs on your own machine.
+
+## Repository map
+
+| Path | What it holds |
+| --- | --- |
+| `src/crew` | The roles, their prompts, and the seven steps of a work item |
+| `src/echo`, `src/hostile.ts` | The check that every value came out whole |
+| `src/ops`, `src/supervise.ts` | The supervisor that restarts the crew and can kill it once on purpose |
+| `src/tools` | Tirion, git, GitHub and SonarQube, each behind one small interface |
+| `src/recount.ts`, `src/report.ts` | The recount and the morning report |
+| `adapters/documenso` | Lists and renders documenso's 38 emails |
+| `customers`, `targets` | The invented customers and the settings of a target app |
+| `runs` | The plan, the official night and the follow-up runs |
+| `site` | The website and the night viewer |
+| `test` | The tests, with the kill test and its stand-ins |
+
+## Documentation
+
+- [Judge guide](JUDGING.md): each scoring area with a command, a file and the expected result.
+- [Architecture](docs/ARCHITECTURE.md): the roles, one work item step by step, and what a restart does.
+- [Configuration](docs/CONFIGURATION.md): every setting, and how to run the crew on another app.
+- [Troubleshooting](docs/TROUBLESHOOTING.md): problems at setup and during a night.
+- [SonarQube](docs/sonarqube.md): what the gate checks, caught and refused.
+- [Tirion sessions](docs/tirion/sessions.md): which session wrote which part.
+
+### Who wrote what
+
+| Who | What |
+| --- | --- |
+| **Tirion** | The code in `src/`, `adapters/`, `test/` and `site/`, and the crew's fixes, on `claude-sonnet-5-6` |
+| **Pallab Das** | The idea, the decisions, the accounts and the video |
+
+Other AI tools used: Claude Code, for planning, reviews, the documents, the video edit and `scripts/run-tirion.sh`.
+
+## Known limits
 
 - One app so far. If the code that sends an email changes, its adapter entry must change too.
 - It checks the email that the template produces, not how a mail program shows it.
 - The fixes are small. The work is in finding them and proving them.
-- The crew merges into our own fork. Nothing has been sent to the documenso project.
+- The crew merges into my own fork. Nothing has been sent to the documenso project.
 - When a fix would change what the app accepts, or the Judge is unsure, the crew stops and asks. documenso's own input rule refuses some real names, such as Hindi names with an invisible joiner. That is a product decision, so the crew leaves it to a person.
+- One sentence about the target app is withheld in 10 lines of the night's log and 1 line of its report, because it is still under review. No event and no number changed. [WITHHELD.md](runs/night-20261223-084731/WITHHELD.md) names the lines and gives the hashes of the original files.
+- Testing emails with missing and long values is not new: [Courier](https://www.courier.com/blog/test-courier-emails-ai-agent) describes it for its own templates. What this project adds is the failing test, the fix in the app's own code, and the gate.
 
-Testing emails with missing and long values is not new: [Courier](https://www.courier.com/blog/test-courier-emails-ai-agent) describes it for its own templates. What we add is the failing test, the fix in the app's own code, and the gate.
+## License
 
-## Who wrote what
-
-| | |
-|---|---|
-| **Tirion** | The code in `src/`, `adapters/` and `test/`, and the crew's fixes. See the [session index](docs/tirion/sessions.md) |
-| **People** | The idea, the decisions, the accounts and the video |
-
-Tirion ran on `claude-sonnet-5-6`.
-
-Other AI tools used: Claude Code, for planning, reviews, the documents, the video edit and `scripts/run-tirion.sh`.
-
-## Licence
-
-MIT. The adapter in `adapters/documenso` repeats the values that documenso's own code passes to its templates. documenso, and our fork of it, are under AGPL-3.0.
+MIT. See [LICENSE](LICENSE) and the [third-party notices](THIRD_PARTY_NOTICES.md). The adapter in `adapters/documenso` repeats the values that documenso's own code passes to its templates. documenso, and the fork of it, are under AGPL-3.0.
