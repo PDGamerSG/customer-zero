@@ -38,7 +38,7 @@ export type ReportDetails = { fixed: FixRow[]; needsYou: ParkedRow[]; wrong: Pro
 
 type EventOf<K extends EventKind> = Extract<LoggedEvent, { kind: K }>;
 
-function ofKind<K extends EventKind>(events: LoggedEvent[], kind: K): EventOf<K>[] {
+export function ofKind<K extends EventKind>(events: LoggedEvent[], kind: K): EventOf<K>[] {
   return events.filter((event): event is EventOf<K> => event.kind === kind);
 }
 
@@ -47,7 +47,7 @@ function pairKey({ templateId, customerId }: PairData): string {
 }
 
 /** A pair, and the work item on it: what a fix, gate, merge or parking belongs to. */
-function itemKey(data: PairData): string {
+export function itemKey(data: PairData): string {
   return JSON.stringify([pairKey(data), data.itemId]);
 }
 
@@ -200,7 +200,7 @@ function table(headings: string[], rows: string[][]): string[] {
   return [row(headings), row(divider), ...rows.map((cells) => row(cells.map((text) => escapeCell(text))))];
 }
 
-function formatDuration(ms: number): string {
+export function formatDuration(ms: number): string {
   const seconds = Math.floor(ms / 1000);
   const minutes = Math.floor(seconds / 60);
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m ${seconds % 60}s`;
