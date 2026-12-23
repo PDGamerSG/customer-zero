@@ -1,0 +1,21 @@
+.OpenLog {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.OpenLog-button {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-window);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 150ms ease-out;
+}
+
+.OpenLog-button:active {
+  transform: scale(0.97);
+}

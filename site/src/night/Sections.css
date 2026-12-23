@@ -1,0 +1,58 @@
+.Sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: 45rem;
+  overflow-wrap: anywhere;
+}
+
+.Sections h2 {
+  margin-bottom: var(--space-4);
+}
+
+.Sections a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.Sections-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.Sections-name {
+  font-weight: var(--display-weight);
+}
+
+.Sections-line {
+  color: var(--tint);
+}
+
+.Sections-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.Sections-tab {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--tint);
+  border-radius: var(--radius-window);
+  background: transparent;
+  cursor: pointer;
+}
+
+.Sections-tab[data-active] {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.Sections-panel {
+  padding-top: var(--space-4);
+}

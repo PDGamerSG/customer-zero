@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: customer-zero
+    runtime: static
+    branch: main
+    rootDir: site
+    buildCommand: npm ci --ignore-scripts && npm run build
+    staticPublishPath: dist
+    autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - site/**
+        - src/report.ts
+        - src/runlog.ts
+        - src/markdown.ts
+    previews:
+      generation: off
+    envVars:
+      - key: NODE_VERSION
+        value: 22.24.0
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"

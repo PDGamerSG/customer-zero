@@ -1,0 +1,138 @@
+.NightLine {
+  --name-width: 14rem;
+  /* Room for a mark at either end of the line. */
+  --edge: 10px;
+  margin-bottom: var(--space-4);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .NightLine {
+    animation: NightLine-wipe 900ms ease-out;
+  }
+}
+
+@keyframes NightLine-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.NightLine-tall {
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.NightLine-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--night);
+}
+
+.NightLine-row {
+  position: relative;
+  min-height: 1.75rem;
+  margin-left: calc(var(--name-width) + var(--edge));
+  margin-right: var(--edge);
+}
+
+.NightLine-row > * {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.NightLine-row:has(.NightLine-cut) {
+  min-height: 44px;
+}
+
+.NightLine-cut {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--tint);
+  background: var(--night);
+  cursor: pointer;
+}
+
+.NightLine-hours,
+.NightLine-quiet {
+  color: var(--tint);
+}
+
+.NightLine-body {
+  position: relative;
+}
+
+.NightLine-overlay {
+  position: absolute;
+  top: 0;
+  left: calc(var(--name-width) + var(--edge));
+  width: calc(100% - var(--name-width) - 2 * var(--edge));
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.NightLine-hatch {
+  stroke: var(--tint);
+  stroke-width: 1;
+  opacity: 0.4;
+}
+
+.NightLine-grid {
+  stroke: var(--tint);
+  opacity: 0.2;
+}
+
+.NightLine-gap {
+  fill: var(--night);
+}
+
+.NightLine-edge {
+  stroke: var(--paper);
+  stroke-width: 1;
+}
+
+.NightLine-lanes {
+  padding: 0;
+  list-style: none;
+}
+
+.NightLine-lane {
+  display: grid;
+  grid-template-columns: var(--name-width) minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--tint) 25%, transparent);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.NightLine-lane:focus-visible {
+  outline-offset: -3px;
+}
+
+.NightLine-lane > span:first-child {
+  padding-right: var(--space-2);
+  line-height: 1.2;
+}
+
+.NightLine-track {
+  width: calc(100% - 2 * var(--edge));
+  height: 44px;
+  margin-inline: var(--edge);
+  overflow: visible;
+}
+
+.NightLine-bar {
+  fill: var(--tint);
+  /* Keeps a very short piece of work visible. */
+  stroke: var(--tint);
+  stroke-width: 1;
+}
