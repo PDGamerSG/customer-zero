@@ -1,0 +1,247 @@
+import type { StatusCounts } from "./ledger.ts";
+import type { EventKind, LoggedEvent, PairData } from "./runlog.ts";
+
+/** A longer silence than this is a pause, not work. */
+const MAX_WORK_GAP_MS = 5 * 60 * 1000;
+const NOT_RECORDED = "not recorded";
+
+export type ReportData = {
+  templates: number;
+  customers: number;
+  pairsRendered: number;
+  clean: number;
+  findingsByRule: Record<string, number>;
+  fixesMerged: number;
+  fixesFailed: number;
+  fixesRejectedByGate: number;
+  parked: number;
+  restarts: number;
+  workingMs: number;
+  costUsd: number;
+  fixResultsWithoutCost: number;
+  ledger: StatusCounts;
+};
+
+export type FixRow = PairData & {
+  before: string;
+  after: string;
+  prUrl: string;
+  gate: string;
+};
+
+export type ParkedRow = PairData & { reason: string };
+
+export type Problem = { line: number; what: string; detail: string };
+
+export type ReportDetails = { fixed: FixRow[]; needsYou: ParkedRow[]; wrong: Problem[] };
+
+type EventOf<K extends EventKind> = Extract<LoggedEvent, { kind: K }>;
+
+function ofKind<K extends EventKind>(events: LoggedEvent[], kind: K): EventOf<K>[] {
+  return events.filter((event): event is EventOf<K> => event.kind === kind);
+}
+
+function pairKey({ templateId, customerId }: PairData): string {
+  return JSON.stringify([templateId, customerId]);
+}
+
+/** The latest data for each pair, so a step logged again after a restart counts once. */
+function latestByPair<T extends PairData>(events: { data: T }[]): Map<string, T> {
+  return new Map(events.map(({ data }) => [pairKey(data), data]));
+}
+
+function countRules(events: LoggedEvent[]): Record<string, number> {
+  const unique = new Map(
+    ofKind(events, "finding").map(({ data }) => {
+      const { rule, field, where } = data;
+      return [JSON.stringify([pairKey(data), rule, field, where]), rule];
+    }),
+  );
+  const counts: Record<string, number> = {};
+  for (const rule of unique.values()) counts[rule] = (counts[rule] ?? 0) + 1;
+  return counts;
+}
+
+function workingTime(events: LoggedEvent[]): number {
+  const times = events.map(({ ts }) => Date.parse(ts));
+  return times.reduce((total, time, index) => {
+    const gap = time - (times[index - 1] ?? time);
+    return gap > 0 && gap < MAX_WORK_GAP_MS ? total + gap : total;
+  }, 0);
+}
+
+export function buildReportData(events: LoggedEvent[], ledgerCounts: StatusCounts): ReportData {
+  const rendered = latestByPair(ofKind(events, "pair-rendered"));
+  const pairs = [...rendered.values()];
+  const results = ofKind(events, "fix-result").map(({ data }) => data);
+  const costs = results.map(({ cost_usd }) => cost_usd).filter((cost) => Number.isFinite(cost));
+  return {
+    templates: new Set(pairs.map(({ templateId }) => templateId)).size,
+    customers: new Set(pairs.map(({ customerId }) => customerId)).size,
+    pairsRendered: rendered.size,
+    clean: latestByPair(ofKind(events, "pair-clean")).size,
+    findingsByRule: countRules(events),
+    fixesMerged: latestByPair(ofKind(events, "pr-merged")).size,
+    fixesFailed: results.filter(({ ok }) => !ok).length,
+    fixesRejectedByGate: ofKind(events, "gate-result").filter(({ data }) => !data.passed).length,
+    parked: latestByPair(ofKind(events, "parked")).size,
+    restarts: ofKind(events, "run-resume").length,
+    workingMs: workingTime(events),
+    costUsd: costs.reduce<number>((total, cost) => total + (cost ?? 0), 0),
+    fixResultsWithoutCost: results.length - costs.length,
+    ledger: ledgerCounts,
+  };
+}
+
+function fixRows(events: LoggedEvent[]): FixRow[] {
+  const succeeded = ofKind(events, "fix-result").filter(({ data }) => data.ok);
+  const fixes = latestByPair(succeeded);
+  const gates = latestByPair(ofKind(events, "gate-result"));
+  const merged = latestByPair(ofKind(events, "pr-merged"));
+  return [...merged].map(([key, { templateId, customerId, prUrl }]) => {
+    const fix = fixes.get(key);
+    const gate = gates.get(key);
+    const status = gate?.passed ? "passed" : "failed";
+    return {
+      templateId,
+      customerId,
+      before: fix?.before ?? NOT_RECORDED,
+      after: fix?.after ?? NOT_RECORDED,
+      prUrl,
+      gate: gate ? `${status} ${gate.commitSha}` : NOT_RECORDED,
+    };
+  });
+}
+
+function problemOf(event: LoggedEvent): Problem | null {
+  const { line } = event;
+  if (event.kind === "run-resume") {
+    return { line, what: "Restart", detail: "The run was resumed" };
+  }
+  if (event.kind === "fix-result" && !event.data.ok) {
+    const { templateId, customerId, error } = event.data;
+    const detail = `${templateId} / ${customerId}: ${error ?? NOT_RECORDED}`;
+    return { line, what: "Failed fix", detail };
+  }
+  if (event.kind === "gate-result" && !event.data.passed) {
+    const { templateId, customerId, commitSha, detail } = event.data;
+    const reason = detail ?? NOT_RECORDED;
+    const text = `${templateId} / ${customerId} at ${commitSha}: ${reason}`;
+    return { line, what: "Gate rejection", detail: text };
+  }
+  return null;
+}
+
+/** The rows of the report. skippedLines is what readRunLog could not read. */
+export function buildReportDetails(
+  events: LoggedEvent[],
+  skippedLines: number[] = [],
+): ReportDetails {
+  const unreadable = skippedLines.map((line) => ({
+    line,
+    what: "Unreadable log line",
+    detail: "Cut off, so its event is not counted",
+  }));
+  const problems = events.map(problemOf).filter((problem) => problem !== null);
+  return {
+    fixed: fixRows(events),
+    needsYou: [...latestByPair(ofKind(events, "parked")).values()],
+    wrong: [...problems, ...unreadable].sort((first, second) => first.line - second.line),
+  };
+}
+
+/** Keeps outside text, such as email text, inside its table cell and visible. */
+function cell(text: string): string {
+  return text
+    .replaceAll("\\", "\\\\")
+    .replaceAll("|", "\\|")
+    .replaceAll("<", "&lt;")
+    .replaceAll("\r\n", "\n")
+    .replaceAll("\r", "\n")
+    .replaceAll("\n", "<br>");
+}
+
+function row(cells: string[]): string {
+  return `| ${cells.join(" | ")} |`;
+}
+
+function table(headings: string[], rows: string[][]): string[] {
+  if (rows.length === 0) return ["None (0)."];
+  const divider = headings.map(() => "---");
+  return [row(headings), row(divider), ...rows.map((cells) => row(cells.map(cell)))];
+}
+
+function formatDuration(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m ${seconds % 60}s`;
+}
+
+function formatMoney(data: ReportData): string {
+  const total = data.costUsd.toFixed(4);
+  return `$${total} (fix results with no cost recorded: ${data.fixResultsWithoutCost})`;
+}
+
+function totalFindings(data: ReportData): number {
+  return Object.values(data.findingsByRule).reduce((total, count) => total + count, 0);
+}
+
+function summaryLines(data: ReportData): string[] {
+  return [
+    `- Pairs rendered: ${data.pairsRendered}, clean: ${data.clean}, findings: ${totalFindings(data)}.`,
+    `- Fixes merged: ${data.fixesMerged}, parked for a person: ${data.parked}.`,
+    `- Failed fixes: ${data.fixesFailed}, gate rejections: ${data.fixesRejectedByGate}, restarts: ${data.restarts}, spent: ${formatMoney(data)}.`,
+  ];
+}
+
+function numberLines(data: ReportData): string[] {
+  const rules = Object.entries(data.findingsByRule)
+    .sort(([first], [second]) => first.localeCompare(second, "en"))
+    .map(([rule, count]) => `  - ${rule}: ${count}`);
+  const { clean, fixed, parked, rejected } = data.ledger;
+  return [
+    `- Templates: ${data.templates}`,
+    `- Customers: ${data.customers}`,
+    `- Pairs rendered: ${data.pairsRendered}`,
+    `- Clean: ${data.clean}`,
+    `- Findings: ${totalFindings(data)}`,
+    ...rules,
+    `- Fixes merged: ${data.fixesMerged}`,
+    `- Failed fixes: ${data.fixesFailed}`,
+    `- Fixes rejected by the gate: ${data.fixesRejectedByGate}`,
+    `- Parked for a person: ${data.parked}`,
+    `- Restarts seen: ${data.restarts}`,
+    `- True working time: ${formatDuration(data.workingMs)}`,
+    `- Money spent: ${formatMoney(data)}`,
+    `- Ledger: clean ${clean}, fixed ${fixed}, parked ${parked}, rejected ${rejected}`,
+  ];
+}
+
+function section(title: string, lines: string[]): string {
+  return [`## ${title}`, "", ...lines].join("\n");
+}
+
+export function renderReportMarkdown(data: ReportData, details: ReportDetails): string {
+  const fixed = details.fixed.map((fix) => [
+    fix.templateId,
+    fix.customerId,
+    fix.before,
+    fix.after,
+    fix.prUrl,
+    fix.gate,
+  ]);
+  const needsYou = details.needsYou.map((item) => [item.templateId, item.customerId, item.reason]);
+  const wrong = details.wrong.map(({ line, what, detail }) => [String(line), what, detail]);
+  const parts = [
+    ["# Morning report", "", ...summaryLines(data)].join("\n"),
+    section(
+      "Fixed and merged",
+      table(["Template", "Customer", "Before", "After", "Pull request", "Gate and commit"], fixed),
+    ),
+    section("Needs you", table(["Template", "Customer", "Reason"], needsYou)),
+    section("Found nothing", [`Clean pairs: ${data.clean}`]),
+    section("What went wrong tonight", table(["Log line", "What", "Detail"], wrong)),
+    section("Numbers", numberLines(data)),
+  ];
+  return `${parts.join("\n\n")}\n`;
+}
