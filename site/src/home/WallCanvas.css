@@ -14,12 +14,14 @@
 
 .wallcanvas-label {
   position: absolute;
-  max-height: 3rem;
-  overflow: hidden;
+  /* Names sit on their envelopes, one line or two, and break only between words. */
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.4;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
 }
 
 .wallcanvas-tip {

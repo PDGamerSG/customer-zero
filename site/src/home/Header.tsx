@@ -14,18 +14,20 @@ export function Header() {
       <a className="skip-link" href="#main">
         Skip to the content
       </a>
-      <p className="header-name">Customer Zero</p>
-      <nav aria-label="Page">
-        <ul className="header-links">
-          {NAV.map(({ href, label }) => (
-            <li key={label}>
-              <a className="home-link" href={href}>
-                {label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <div className="header-inner">
+        <p className="header-name">Customer Zero</p>
+        <nav aria-label="Page">
+          <ul className="header-links">
+            {NAV.map(({ href, label }) => (
+              <li key={label}>
+                <a className="home-link" href={href}>
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
     </header>
   );
 }

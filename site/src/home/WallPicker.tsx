@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { RenderCheck } from "../lib/render-check.ts";
-import { customerLabel, languageLabel } from "./labels.ts";
+import { customerLabel, emailName, languageLabel } from "./labels.ts";
 import { PickSelect } from "./PickSelect.tsx";
 import "./WallPicker.css";
 
@@ -14,7 +14,7 @@ export function WallPicker({ data, onRead }: Props) {
   const at = data.emails.findIndex((email) => email.c === c && email.u === u && email.l === l);
   return (
     <div className="wallpicker">
-      <PickSelect label="Email" names={data.cases} value={c} onChange={setCase} />
+      <PickSelect label="Email" names={data.cases.map(emailName)} value={c} onChange={setCase} />
       <PickSelect
         label="Customer"
         names={data.customers.map((customer) => customerLabel(customer))}

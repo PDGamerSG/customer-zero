@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { RenderCheck } from "../lib/render-check.ts";
 import { ChoiceGroup } from "./ChoiceGroup.tsx";
 import { findEmail, heroCustomers, REJECTION, VERIFICATION } from "./emails.ts";
@@ -19,7 +19,7 @@ function Folds() {
   );
 }
 
-function Letters({ data }: { data: RenderCheck }) {
+function Letters({ data, children }: { data: RenderCheck; children: ReactNode }) {
   const [caseId, setCaseId] = useState(VERIFICATION);
   const customers = heroCustomers(data);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -32,27 +32,31 @@ function Letters({ data }: { data: RenderCheck }) {
         email={findEmail(data, caseId, customerId)}
         others={customers.map(({ id }) => findEmail(data, caseId, id))}
       />
-      <div className="hero-controls">
-        <ChoiceGroup label="Email" options={EMAILS} value={caseId} onChange={setCaseId} />
-        <ChoiceGroup label="Send it to" options={options} value={customerId} onChange={setChosen} />
+      <div className="hero-side">
+        <div className="hero-controls">
+          <ChoiceGroup label="Email" options={EMAILS} value={caseId} onChange={setCaseId} />
+          <ChoiceGroup label="Send it to" options={options} value={customerId} onChange={setChosen} />
+        </div>
+        {children}
       </div>
     </>
   );
 }
 
 export function Hero({ data, failed }: { data: RenderCheck | null; failed: boolean }) {
+  const note = <p className="hero-note">Rendered from documenso, an open-source signing app. Nothing was sent.</p>;
   return (
     <section className="hero tint">
       <Folds />
       <div className="hero-inner">
         <h1 className="hero-title">Read your app&apos;s emails before your customers do.</h1>
-        {data && <Letters data={data} />}
+        {data && <Letters data={data}>{note}</Letters>}
         {failed && (
           <p className="hero-note" role="alert">
             The emails could not be loaded. Reload the page to try again.
           </p>
         )}
-        <p className="hero-note">Rendered from documenso, an open-source signing app. Nothing was sent.</p>
+        {!data && note}
       </div>
     </section>
   );

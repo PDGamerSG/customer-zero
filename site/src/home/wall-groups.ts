@@ -1,6 +1,6 @@
 // How the emails on the wall are grouped for each sort.
 import type { RenderCheck } from "../lib/render-check.ts";
-import { customerLabel, formatCount } from "./labels.ts";
+import { customerLabel, emailName, formatCount } from "./labels.ts";
 
 export type SortBy = "email" | "customer" | "result";
 
@@ -13,7 +13,7 @@ type Sorter = {
 
 const SORTERS: Record<SortBy, Sorter> = {
   email: {
-    labels: (data) => data.cases,
+    labels: (data) => data.cases.map(emailName),
     groupOf: (data, at) => data.emails[at]?.c ?? 0,
   },
   customer: {

@@ -31,7 +31,7 @@ export function Footer() {
             {label}
           </a>
         ))}
-        <p>Code written by Tirion. Planned and reviewed with Claude Code. MIT licence.</p>
+        <p>Code written by Tirion. MIT licence.</p>
       </div>
     </footer>
   );

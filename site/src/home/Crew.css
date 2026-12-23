@@ -53,6 +53,24 @@
   color: var(--ink-soft);
 }
 
+/* Role on the left, what it does on the right, on one baseline. */
+@media (min-width: 62rem) {
+  .crew-stop {
+    /* Half the height of the large role name. */
+    --mark: calc(var(--step-4) * 0.46);
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: baseline;
+    column-gap: var(--space-4);
+    padding-bottom: var(--space-4);
+  }
+
+  .crew-stop h3 {
+    margin-bottom: 0;
+    font-size: var(--step-4);
+  }
+}
+
 /* The loop for a refused fix: from the Gatekeeper back up to the Builder. */
 .crew-stop-builder::after,
 .crew-stop-gatekeeper::after {

@@ -77,8 +77,8 @@ export function useWallCanvas(data: RenderCheck, groups: Group[], sort: SortBy) 
   const [hover, setHover] = useState(-1);
   const drawnWidth = useRef(0);
   const layout: WallLayout | null = useMemo(
-    () => (width > 0 ? layoutWall(groups, sort, width) : null),
-    [groups, sort, width],
+    () => (width > 0 ? layoutWall(groups, sort, width, data.customers.length) : null),
+    [data, groups, sort, width],
   );
 
   useEffect(() => {

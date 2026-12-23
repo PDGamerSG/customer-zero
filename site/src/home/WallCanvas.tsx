@@ -1,5 +1,5 @@
 import type { RenderCheck } from "../lib/render-check.ts";
-import { customerLabel, languageLabel } from "./labels.ts";
+import { customerLabel, emailName, languageLabel } from "./labels.ts";
 import { useWallCanvas } from "./useWallCanvas.ts";
 import type { Group, SortBy } from "./wall-groups.ts";
 import "./WallCanvas.css";
@@ -11,7 +11,7 @@ function Tip({ data, at }: { data: RenderCheck; at: number }) {
   if (!email) return null;
   return (
     <>
-      <span>{data.cases[email.c]}</span>
+      <span>{emailName(data.cases[email.c] ?? "")}</span>
       <span>{customerLabel(data.customers[email.u])}</span>
       <span>{languageLabel(data.langs[email.l])}</span>
     </>
@@ -28,7 +28,7 @@ export function WallCanvas({ data, groups, sort, onPick }: Props) {
         <p
           key={label.text}
           className="wallcanvas-label"
-          style={{ left: label.x, top: label.y, width: label.width }}
+          style={{ left: label.x, top: label.y, width: label.width, height: label.height }}
           title={label.text}
         >
           {label.text}

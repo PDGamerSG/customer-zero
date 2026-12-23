@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import type { CheckedEmail, RenderCheck } from "../lib/render-check.ts";
 import { bodyLines } from "./emails.ts";
-import { customerLabel, findingSentences, languageLabel } from "./labels.ts";
+import { customerLabel, emailName, findingSentences, languageLabel } from "./labels.ts";
 import { MarkedText } from "./MarkedText.tsx";
 import "./EmailDialog.css";
 
@@ -27,7 +27,7 @@ function Findings({ email }: { email: CheckedEmail }) {
 function Email({ data, email }: { data: RenderCheck; email: CheckedEmail }) {
   return (
     <>
-      <Dialog.Title className="emaildialog-title">{data.cases[email.c]}</Dialog.Title>
+      <Dialog.Title className="emaildialog-title">{emailName(data.cases[email.c] ?? "")}</Dialog.Title>
       <Dialog.Description className="emaildialog-who">
         {customerLabel(data.customers[email.u])}, {languageLabel(data.langs[email.l])}
       </Dialog.Description>

@@ -35,6 +35,15 @@
   font-weight: 800;
 }
 
+.hero-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+  max-width: 100%;
+}
+
 .hero-controls {
   display: flex;
   flex-direction: column;
@@ -50,25 +59,20 @@
   background: var(--sheet);
 }
 
-/* Room beside the window for the line about where it was rendered. */
+/* The window on the left, the controls level with its top on the right. */
 @media (min-width: 62rem) {
   .hero-inner {
     display: grid;
-    grid-template-columns: minmax(0, 46rem) minmax(0, 1fr);
-    align-items: end;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
   }
 
   .hero-inner > * {
-    grid-column: 1;
     justify-self: start;
   }
 
-  .hero-title {
+  .hero-inner > .hero-title,
+  .hero-inner > .hero-note {
     grid-column: 1 / -1;
-  }
-
-  .hero-inner > .hero-note:last-child {
-    grid-column: 2;
-    grid-row: 2;
   }
 }

@@ -3,7 +3,7 @@ import type { CheckedFinding, RenderCheck } from "../lib/render-check.ts";
 import { bodyLines, findEmail, REJECTION, VERIFICATION } from "./emails.ts";
 import { isMarked } from "./marks.ts";
 
-export type GetsRow = { line: string; findings: CheckedFinding[]; text: string };
+export type GetsRow = { caseId: string; line: string; findings: CheckedFinding[]; text: string };
 
 const WANTED = [
   {
@@ -31,6 +31,6 @@ export function getsRows(data: RenderCheck): GetsRow[] {
     const line = [email.title, ...bodyLines(email)].find(
       (candidate) => candidate.includes(holds) && isMarked(candidate, email.findings),
     );
-    return line === undefined ? [] : [{ line, findings: email.findings, text }];
+    return line === undefined ? [] : [{ caseId, line, findings: email.findings, text }];
   });
 }

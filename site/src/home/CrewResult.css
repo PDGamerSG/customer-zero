@@ -1,0 +1,18 @@
+.crewresult {
+  margin-top: var(--space-4);
+}
+
+.crewresult-after {
+  font-size: var(--step-3);
+  font-stretch: var(--display-stretch);
+  font-weight: var(--display-weight);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.crewresult-summary {
+  max-width: 38em;
+  padding-top: var(--space-3);
+  font-size: var(--step-1);
+}
