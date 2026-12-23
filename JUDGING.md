@@ -6,7 +6,7 @@ Each scoring area, where to look, and what you should see. Commands run from the
 
 | Time | What to do | What you should see |
 | --- | --- | --- |
-| 1 minute | Open the [night viewer](https://customer-zero.onrender.com/night.html) | 4 fixes merged, the planned kill at 14:31, and red crosses where SonarQube refused |
+| 1 minute | Open the [night viewer](https://customer-zero.pallabdas.me/night.html) ([second address](https://customer-zero.onrender.com/night.html)) | 4 fixes merged, the planned kill at 14:31, and red crosses where SonarQube refused |
 | 10 seconds | `npm run plug-test` | A crew is killed in the middle of a fix, starts again, and ends with `Finished steps that ran twice: 0` and `PASSED` |
 | 5 seconds | `npm run recount -- runs/night-20261223-084731` | `All 5 checks passed.` |
 | 2 minutes | Read the [morning report](runs/night-20261223-084731/report.md) | What was fixed, what needs a person, and what went wrong |
