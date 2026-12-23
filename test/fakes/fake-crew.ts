@@ -4,46 +4,19 @@ import { basename, join } from "node:path";
 import { after } from "node:test";
 import { createCrewAgents } from "../../src/crew/omega-agents.ts";
 import type { CrewDeps } from "../../src/crew/types.ts";
-import type { Customer } from "../../src/customers.ts";
 import { openLedger } from "../../src/ledger.ts";
 import { createRunLog, readRunLog } from "../../src/runlog.ts";
-import type { WorkItem } from "../../src/target.ts";
 import type { Agent, AgentRequest, AgentResult } from "../../src/tools/agent.ts";
 import { createFakeGit } from "./fake-git.ts";
 import { createFakeGitHub } from "./fake-github.ts";
 import { FIXED_FILE, renderAll, renderOne, type RenderInput, type World } from "./fake-render.ts";
 import { createFakeSonar } from "./fake-sonar.ts";
+import { createTarget, customers, item, limits } from "./fake-work.ts";
 
-export { FIXED_FILE, renderAll, renderOne };
+export { FIXED_FILE, item, renderAll, renderOne };
 export type { RenderInput, World };
 
 export const TEST_FILE = "packages/email/tests/customer-zero-welcome-abcdef12.test.ts";
-
-export const item: WorkItem = {
-  id: "abcdef1234567890",
-  target: "app",
-  caseId: "welcome",
-  template: "packages/email/templates/welcome.tsx",
-  caller: "packages/lib/send.ts:12",
-  rule: "empty-slot",
-  field: "name",
-  before: "Hi ,",
-  customers: ["no-name", "missing-name"],
-  langs: ["de", "en"],
-  where: ["text"],
-  occurrences: [
-    { customerId: "missing-name", lang: "de" },
-    { customerId: "missing-name", lang: "en" },
-    { customerId: "no-name", lang: "en" },
-  ],
-  templateHashes: { "no-name": "hash-empty", "missing-name": "hash-null" },
-};
-
-const customers: Customer[] = [
-  { id: "no-name", kind: "awkward", name: "", note: "empty" },
-  { id: "missing-name", kind: "awkward", name: null, note: "null" },
-  { id: "ordinary", kind: "awkward", name: "Maria", note: "control" },
-];
 
 export type Step = "judge" | "prove" | "fix" | "repair";
 type Script = (request: AgentRequest) => Partial<AgentResult> | void;
@@ -109,24 +82,9 @@ export function createFakeCrew() {
   const traceErrors: unknown[] = [];
 
   const deps: CrewDeps = {
-    target: {
-      name: "app",
-      forkRepo: "owner/name",
-      baseBranch: "main",
-      slotsDir: join(dir, "slots"),
-      slots: 4,
-      nodeBinary: "/opt/node/bin/node",
-      testDir: "packages/email/tests",
-      testFileCommand: "cd packages/email && npx vitest run tests/{file}",
-      testCommand: "npm test",
-      langs: ["en", "de"],
-      builderNotes: ["Templates use React Email."],
-      protectedPaths: ["packages/lib/"],
-      gate: { required: true, pollMs: 1000, timeoutMs: 3000 },
-      checks: { pollMs: 1000, timeoutMs: 3000 },
-    },
-    limits: { judgeTimeoutSec: 60, buildTimeoutSec: 120, maxRequests: 9, itemCostCapUsd: 5 },
-    customers,
+    target: createTarget(join(dir, "slots")),
+    limits: { ...limits },
+    customers: [...customers],
     stateDir: join(dir, "state"),
     runAs: createCrewAgents(agent, traceFile, (error) => traceErrors.push(error)),
     git,
