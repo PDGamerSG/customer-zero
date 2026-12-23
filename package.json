@@ -10,7 +10,8 @@
   "scripts": {
     "test": "node --test \"test/**/*.test.ts\"",
     "coverage": "c8 --reporter=lcov --reporter=text node --test \"test/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "night": "node src/supervise.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
