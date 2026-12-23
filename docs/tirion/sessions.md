@@ -26,6 +26,7 @@ Tirion wrote the code in `src/`, `adapters/` and `test/`. Each session below is 
 | `sess_91966b9437857c4c` | Report count, filter for the Judge's reason | #22 | 1 | 1 permission_fail | $0.29 |
 | `sess_71f8fa5c0374e533` | SonarQube finding S8786 on #22 | #22 | 1 | 1 permission_fail | $0.09 |
 | `sess_9910116025802857` | Recount of the committed runs, as a test | #24 | 1 | 1 permission_fail | $0.21 |
+| `sess_537b96074f0ca68f` | One pass with `--once`, two missing verify tests | #28 | 1 | 1 permission_fail | $0.44 |
 
 The website (#21) was written in five more sessions: `sess_33e4da02b5e123f3`, `sess_ba5263cc108ab2d0`, `sess_c44ac0bbf3cdace1`, `sess_8c4c1663508aed47` and `sess_599c002c7c005b2a`.
 
