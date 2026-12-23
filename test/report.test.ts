@@ -57,7 +57,7 @@ test("renders a night with fixes, failures and parked pairs exactly", () => {
 
 - Pairs rendered: 3, clean: 1, findings: 2.
 - Fixes merged: 1, 1 thing needs you.
-- Failed fixes: 2, gate rejections: 0, restarts: 0, spent: $0.7500 (fix results with no cost recorded: 1).
+- Failed fixes: 2, gate rejections: 1, restarts: 0, spent: $0.7500 (fix results with no cost recorded: 1).
 
 ## Fixed and merged
 
@@ -228,12 +228,17 @@ test("two pull requests for one pair are two fixes, each with its own text and g
 
 test("two gate refusals of one item count as one rejected fix", () => {
   const one = { ...hindi, itemId: "one" };
-  const two = { ...tamil, itemId: "two" };
   const events = [
     at(1, 0, "gate-result", { ...one, passed: false, commitSha: "aaa" }),
     at(2, 1, "gate-result", { ...one, passed: false, commitSha: "bbb" }),
-    at(3, 2, "gate-result", { ...two, passed: false, commitSha: "ccc" }),
-    at(4, 3, "pr-merged", { ...two, prUrl: "pr/2" }),
+  ];
+  assert.equal(buildReportData(events, none).fixesRejectedByGate, 1);
+});
+
+test("an item refused once and merged later counts as one rejected fix", () => {
+  const events = [
+    at(1, 0, "gate-result", { ...tamil, passed: false, commitSha: "ccc" }),
+    at(2, 1, "pr-merged", { ...tamil, prUrl: "pr/2" }),
   ];
   assert.equal(buildReportData(events, none).fixesRejectedByGate, 1);
 });

@@ -89,18 +89,10 @@ function gateText(gate: GateResultData | undefined): string {
   return `${gate.passed ? "passed" : "failed"} ${gate.commitSha}`;
 }
 
-/** Items the gate refused and that were not merged later, however often each was refused. */
+/** Items the gate refused at least once, each counted once, whether or not merged later. */
 function rejectedByGate(events: LoggedEvent[]): number {
-  const rejected = new Map(
-    ofKind(events, "gate-result")
-      .filter(({ data }) => isRejection(data))
-      .map(({ data, line }) => [itemKey(data), line]),
-  );
-  for (const { data, line } of ofKind(events, "pr-merged")) {
-    const key = itemKey(data);
-    if (line > (rejected.get(key) ?? line)) rejected.delete(key);
-  }
-  return rejected.size;
+  const refused = ofKind(events, "gate-result").filter(({ data }) => isRejection(data));
+  return new Set(refused.map(({ data }) => itemKey(data))).size;
 }
 
 /** The pairs still waiting for a person: no merge was logged after they were last parked. */

@@ -6,6 +6,7 @@ import { runBuilderOrJudge, spendOf } from "./agent-step.ts";
 import { addSpend, checkoutItem, costField, logHandoff, pairOf } from "./item.ts";
 import type { RoleTurn } from "./omega-agents.ts";
 import { commonSlots, fillPrompt, findingSlots } from "./prompts.ts";
+import { publicReason } from "./public-reason.ts";
 import { VERDICTS } from "./types.ts";
 import type { CrewDeps, JudgeResult, Ruling, Spend, Stop, Verdict } from "./types.ts";
 
@@ -22,7 +23,8 @@ function toRuling(value: unknown): Ruling | null {
   const known = VERDICTS.find((name) => name === verdict);
   if (!known || !isText(file) || !isText(reason)) return null;
   if (typeof line !== "number" || !Number.isInteger(line) || line < 1) return null;
-  return { verdict: known, file, line, reason };
+  // The only way a reason gets in, so nothing unfiltered is logged, handed off or published.
+  return { verdict: known, file, line, reason: publicReason(reason) };
 }
 
 /** Null when the file is missing or does not hold a valid verdict. */
