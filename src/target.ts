@@ -3,8 +3,16 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { isKind, type CustomerKind } from "./customers.ts";
 import { runEchoCheck, type Finding, type RuleId } from "./echo/check.ts";
 import { splitGraphemes } from "./echo/graphemes.ts";
+
+export {
+  inspectHostile,
+  writePrivateFindings,
+  type HostileFinding,
+  type HostileReport,
+} from "./hostile.ts";
 
 const TEXT_KEYS = ["name", "repoPath", "nodeBinary", "adapter", "testCommand", "forkRepo", "baseBranch"] as const;
 const NODE_PLACEHOLDER = "$TARGET_NODE";
@@ -14,7 +22,7 @@ const MAX_QUOTE = 160;
 
 export type TargetConfig = Record<(typeof TEXT_KEYS)[number], string> & { langs: string[] };
 
-type LineIdentity = {
+export type LineIdentity = {
   target: string;
   caseId: string;
   template: string;
@@ -26,14 +34,21 @@ type LineIdentity = {
 
 type Body = { html: string; text: string };
 
-export type RenderLine = LineIdentity & {
+/** Optional: lines written before these existed stay valid. */
+type InputFacts = {
+  customerKind?: CustomerKind;
+  /** Field to whether the app refuses its value, or null when no rule is known. */
+  blockedAtInput?: Record<string, boolean | null>;
+};
+
+export type RenderLine = LineIdentity & InputFacts & {
   values: Record<string, string | null>;
   output: Body;
   markerOutput: Body;
   sampleDefaults: string[];
 };
 
-export type RenderErrorLine = LineIdentity & {
+export type RenderErrorLine = LineIdentity & InputFacts & {
   values: Record<string, string | null>;
   error: string;
 };
@@ -42,7 +57,7 @@ export type TargetLine = RenderLine | RenderErrorLine;
 
 export type TargetFinding = Omit<Finding, "rule" | "where"> &
   LineIdentity & {
-    rule: RuleId | "render-error";
+    rule: RuleId | "render-error" | "rejected-at-input";
     where: Finding["where"] | null;
   };
 
@@ -119,8 +134,17 @@ function isValues(value: unknown): boolean {
   return isRecord(value) && Object.values(value).every((v) => v === null || typeof v === "string");
 }
 
+function hasValidInputFacts({ customerKind, blockedAtInput }: Record<string, unknown>): boolean {
+  if (customerKind !== undefined && !isKind(customerKind)) return false;
+  if (blockedAtInput === undefined) return true;
+  return (
+    isRecord(blockedAtInput) &&
+    Object.values(blockedAtInput).every((v) => v === null || typeof v === "boolean")
+  );
+}
+
 function isTargetLine(value: unknown): value is TargetLine {
-  if (!isRecord(value) || !isValues(value["values"])) return false;
+  if (!isRecord(value) || !isValues(value["values"]) || !hasValidInputFacts(value)) return false;
   const identity = ["target", "caseId", "template", "caller", "customerId", "lang", "templateHash"];
   if (!identity.every((key) => typeof value[key] === "string")) return false;
   if ("error" in value) return typeof value["error"] === "string" && !("output" in value);
@@ -248,8 +272,22 @@ function inspectLine(line: TargetLine): TargetFinding[] {
   return runEchoCheck(input).map((found) => ({ ...found, ...identity }));
 }
 
+function rejectedAtInput(line: TargetLine): TargetFinding[] {
+  const identity = identityOf(line);
+  return Object.entries(line.values).flatMap(([field, value]) => {
+    // Refusing an empty name is right.
+    if (line.blockedAtInput?.[field] !== true || !isText(value)) return [];
+    const rule = "rejected-at-input";
+    const message = `The app refuses this value of ${field}`;
+    return [{ ...identity, rule, field, where: null, evidence: value, message }];
+  });
+}
+
+/** Hostile lines are left to `inspectHostile`, so nothing about them reaches the work items. */
 export function inspect(lines: TargetLine[]): TargetFinding[] {
-  return lines.flatMap(inspectLine);
+  return lines
+    .filter(({ customerKind }) => customerKind !== "hostile")
+    .flatMap((line) => [...inspectLine(line), ...rejectedAtInput(line)]);
 }
 
 /** Code-unit order: unlike localeCompare, it only ties on identical strings. */

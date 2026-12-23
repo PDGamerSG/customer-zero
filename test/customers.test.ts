@@ -23,8 +23,32 @@ test("loads the project's customer list", () => {
   const names = new Map(customers.map(({ id, name }) => [id, name]));
   assert.deepEqual(
     [...names.keys()],
-    ["no-name", "missing-name", "one-name", "long-name", "hindi", "tamil", "emoji", "ordinary"],
+    [
+      "no-name",
+      "missing-name",
+      "one-name",
+      "long-name",
+      "hindi",
+      "tamil",
+      "emoji",
+      "hindi-joiner",
+      "emoji-family",
+      "ordinary",
+      "hostile-link",
+      "hostile-domain",
+      "hostile-direction",
+      "hostile-markup",
+      "hostile-oversize",
+    ],
   );
+  const hostile = customers.filter(({ kind }) => kind === "hostile");
+  assert.ok(hostile.every(({ id }) => id.startsWith("hostile-")));
+  assert.equal(hostile.length, 5);
+  assert.ok(names.get("hindi-joiner")?.includes("\u200d"));
+  const family = "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67";
+  assert.equal(names.get("emoji-family"), `Asha ${family}`);
+  assert.equal(names.get("hostile-oversize"), `${"abcdefghij".repeat(30)}${family}`);
+  assert.equal(names.get("hostile-direction"), "Asha\u202eabc\u2066");
   assert.equal(names.get("no-name"), "");
   assert.equal(names.get("missing-name"), null);
   assert.equal(names.get("long-name")?.length, 60);

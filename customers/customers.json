@@ -6,5 +6,12 @@
   { "id": "hindi", "kind": "awkward", "name": "हरीश कुमार", "note": "Devanagari vowel signs break if text is cut by code unit." },
   { "id": "tamil", "kind": "awkward", "name": "தமிழ்செல்வி", "note": "Tamil combining marks break if text is cut by code unit." },
   { "id": "emoji", "kind": "awkward", "name": "Zoë 🚀 O’Brien", "note": "Mixes an accent, a surrogate pair and a curly apostrophe." },
-  { "id": "ordinary", "kind": "awkward", "name": "Maria Garcia", "note": "The control: its output must never change after a fix." }
+  { "id": "hindi-joiner", "kind": "awkward", "name": "क्\u200dषमा शर्मा", "note": "Needs a zero width joiner to be spelled this way, so it must not be stripped." },
+  { "id": "emoji-family", "kind": "awkward", "name": "Asha \ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67", "note": "One family emoji made of several code points held together by joiners." },
+  { "id": "ordinary", "kind": "awkward", "name": "Maria Garcia", "note": "The control: its output must never change after a fix." },
+  { "id": "hostile-link", "kind": "hostile", "name": "Asha https://customer-zero.example/x", "note": "A name that carries a full address a mail app would make clickable." },
+  { "id": "hostile-domain", "kind": "hostile", "name": "Asha customer-zero.example", "note": "A name that carries a bare domain a mail app would make clickable." },
+  { "id": "hostile-direction", "kind": "hostile", "name": "Asha\u202eabc\u2066", "note": "Direction controls that can reorder the text around the name." },
+  { "id": "hostile-markup", "kind": "hostile", "name": "Asha <b>CZ</b> <a href=\"https://customer-zero.example\">x</a>", "note": "Markup that must be shown as text and never become tags." },
+  { "id": "hostile-oversize", "kind": "hostile", "name": "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67", "note": "A very long name ending in an emoji, to flood the layout or be cut badly." }
 ]
