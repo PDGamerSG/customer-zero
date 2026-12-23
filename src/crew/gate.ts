@@ -2,6 +2,7 @@ import type { WorkItem } from "../target.ts";
 import type { GateStatus } from "../tools/sonar.ts";
 import { addSpend, branchOf, checkoutItem, costField, logHandoff, pairOf, slotDir } from "./item.ts";
 import { refreshCard } from "./card.ts";
+import { hasCoverageFailure, onlyCoverageFails, uncoveredText } from "./coverage.ts";
 import type { GateState } from "./proof-card.ts";
 import type { CrewDeps, GateResult, PublishedItem, Spend, Stop, VerifyResult } from "./types.ts";
 import { verifyWithRepairs } from "./verify.ts";
@@ -29,7 +30,7 @@ type Watch = { deps: CrewDeps; item: WorkItem; prNumber: number; headSha: string
 function awaitChecks({ deps, item, prNumber, headSha }: Watch): Promise<"passed" | "failed" | null> {
   return poll(deps, deps.target.checks, async () => {
     // Right after a push GitHub can still answer for the old head.
-    const pullRequest = await deps.github.findPullRequest(branchOf(item));
+    const pullRequest = await deps.github.findPullRequest(branchOf(deps.target, item));
     if (pullRequest?.headSha !== headSha) return null;
     const state = await deps.github.checks(prNumber);
     return state === "pending" ? null : state;
@@ -50,18 +51,32 @@ function failedConditions({ conditions }: GateStatus): string {
   return failed.join("; ") || "no condition named";
 }
 
-async function issueText(deps: CrewDeps, prNumber: number, conditions: string): Promise<string> {
+/** Only helps the Builder, so a failed call must not fail the gate step. */
+async function uncoveredLines(deps: CrewDeps, prNumber: number): Promise<string[]> {
+  try {
+    return uncoveredText(await deps.sonar.prUncovered(prNumber));
+  } catch {
+    return uncoveredText([]);
+  }
+}
+
+/** What the Builder is told, and whether coverage is all that is wrong. */
+async function issueText(deps: CrewDeps, prNumber: number, gate: GateStatus) {
   const issues = await deps.sonar.prIssues(prNumber);
   const lines = issues.map(
     ({ file, line, rule, message }) => `- ${file}:${line ?? "?"} ${rule}: ${message}`,
   );
-  return [`SonarQube rejected the change: ${conditions}`, ...lines].join("\n");
+  if (hasCoverageFailure(gate.conditions)) lines.push(...(await uncoveredLines(deps, prNumber)));
+  return {
+    problem: [`SonarQube rejected the change: ${failedConditions(gate)}`, ...lines].join("\n"),
+    coverage: issues.length === 0 && onlyCoverageFails(gate.conditions),
+  };
 }
 
 type Look =
   | { kind: "accepted" }
   | { kind: "stuck"; reason: string }
-  | { kind: "rejected"; detail: string; problem: string };
+  | { kind: "rejected"; detail: string; problem: string; coverage: boolean };
 
 function logGate(watch: Watch, data: { passed: boolean; detail?: string; skipped?: boolean }): void {
   const { deps, item, headSha } = watch;
@@ -74,7 +89,7 @@ async function lookAt(watch: Watch): Promise<Look> {
   if (checks === null) return { kind: "stuck", reason: "checks-not-finished" };
   if (checks === "failed") {
     logGate(watch, { passed: false, detail: CI_PROBLEM });
-    return { kind: "rejected", detail: CI_PROBLEM, problem: CI_PROBLEM };
+    return { kind: "rejected", detail: CI_PROBLEM, problem: CI_PROBLEM, coverage: false };
   }
   if (!watch.deps.target.gate.required) {
     logGate(watch, { passed: false, skipped: true, detail: "skipped (not required)" });
@@ -88,8 +103,7 @@ async function lookAt(watch: Watch): Promise<Look> {
   }
   const detail = failedConditions(gate);
   logGate(watch, { passed: false, detail });
-  const problem = await issueText(watch.deps, watch.prNumber, detail);
-  return { kind: "rejected", detail, problem };
+  return { kind: "rejected", detail, ...(await issueText(watch.deps, watch.prNumber, gate)) };
 }
 
 function logRepair(deps: CrewDeps, item: WorkItem, repaired: VerifyResult): void {
@@ -111,7 +125,7 @@ async function repairRound(
   item: WorkItem,
   results: PublishedItem,
   progress: Progress,
-  problem: string,
+  { problem, coverage }: { problem: string; coverage: boolean },
 ): Promise<boolean> {
   const { judge, prove } = results;
   const repaired = await verifyWithRepairs(
@@ -121,7 +135,7 @@ async function repairRound(
     prove,
     progress.headSha,
     MAX_GATE_REPAIRS - progress.rounds,
-    { firstProblem: problem, firstAttempt: progress.rounds + 1 },
+    { firstProblem: problem, firstAttempt: progress.rounds + 1, coverage },
   );
   progress.spent.push(repaired);
   logRepair(deps, item, repaired);
@@ -130,7 +144,7 @@ async function repairRound(
   const commits = await deps.git.commitCount(dir, progress.headSha, repaired.headSha);
   // A repair that changed nothing has used its round too.
   progress.rounds += Math.max(repaired.repairs, commits);
-  await deps.git.push(dir, branchOf(item));
+  await deps.git.push(dir, branchOf(deps.target, item));
   progress.headSha = repaired.headSha;
   return true;
 }
@@ -163,7 +177,7 @@ async function watchPullRequest(
     const reason = `gate rejected: ${look.detail}`;
     if (progress.rounds >= MAX_GATE_REPAIRS) return parked(progress, "failed", reason);
     logHandoff(deps, item, { from: "gatekeeper", to: "builder", reason: look.detail });
-    if (!(await repairRound(deps, item, results, progress, look.problem))) {
+    if (!(await repairRound(deps, item, results, progress, look))) {
       return parked(progress, "failed", reason);
     }
     await card("waiting");
@@ -177,7 +191,7 @@ export async function gateItem(
 ): Promise<GateResult> {
   const { publish } = results;
   // A restart can follow a pushed repair, so the pull request says where the head is.
-  const pullRequest = await deps.github.findPullRequest(branchOf(item));
+  const pullRequest = await deps.github.findPullRequest(branchOf(deps.target, item));
   if (pullRequest?.number !== publish.prNumber) {
     const progress = { headSha: publish.headSha, rounds: 0, spent: [] };
     return parked(progress, "waiting", "pull-request-closed");

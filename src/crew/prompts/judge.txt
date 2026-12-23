@@ -25,7 +25,12 @@ Read the template, the caller and the code between them. Decide one of:
 
 When unsure whether the value can occur, check the validation of the field (sign-up, single sign-on, recipient input) before deciding.
 
-Your reason is published in a public pull request. In it, describe the broken output and the code that causes it. If you notice a security weakness, the reason must not describe it: answer needs-person with the reason "needs a private look by a person".
+Your reason is published in a public pull request, the run log and the morning report.
+- Describe only what the reader of the email sees, and the email code (template, component, job that sends it) where the value is lost.
+- Say whether the value can occur in one short clause with no detail, for example "an account can have an empty name". Do not say how.
+- Never name or describe sign-up, sign-in, single sign-on, an identity provider, a callback, an input rule or schema, an admin route, or any other check on what users may enter.
+- If you notice that such a check is missing, or weaker in one place than another, that is a security matter.
+If you notice a security weakness, the reason must not describe it: answer needs-person with the reason "needs a private look by a person".
 
 You change no files, and any stray change is discarded. Your only output is `customer-zero-verdict.json` in the root of the checkout:
 {"verdict": "...", "file": "path from the repo root", "line": 12, "reason": "one paragraph"}

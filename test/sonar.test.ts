@@ -84,6 +84,49 @@ test("lists open issues with paths inside the project", async () => {
   );
 });
 
+const measure = (metric: string, value: string, old = false) =>
+  old ? { metric, period: { value } } : { metric, periods: [{ value }] };
+
+test("lists the new lines and branches that no test runs, in both answer shapes", async () => {
+  const tree = {
+    components: [
+      { key: "o_k:a.tsx", path: "a.tsx", measures: [measure("new_uncovered_conditions", "1")] },
+      { key: "o_k:b.ts", path: "b.ts", measures: [measure("new_uncovered_lines", "1", true)] },
+      { key: "o_k:c.ts", path: "c.ts", measures: [measure("new_uncovered_lines", "0")] },
+      { key: "o_k:d.ts", path: "d.ts" },
+    ],
+  };
+  const half = { line: 56, lineHits: 1, conditions: 2, coveredConditions: 1, isNew: true };
+  const a = { sources: [half, { ...half, line: 57, isNew: false }, { line: 58, isNew: true }] };
+  const b = { sources: [{ line: 4, lineHits: 0, isNew: true }] };
+  const { sonar, urls } = setUp(tree, a, b);
+  assert.deepEqual(await sonar.prUncovered(9), [
+    {
+      path: "a.tsx",
+      lines: 0,
+      conditions: 1,
+      uncovered: [{ line: 56, lineHits: 1, conditions: 2, coveredConditions: 1 }],
+    },
+    { path: "b.ts", lines: 1, conditions: 0, uncovered: [{ line: 4, lineHits: 0, conditions: 0, coveredConditions: 0 }] },
+  ]);
+  assert.match(urls[0] ?? "", /component_tree\?component=o_k&pullRequest=9&qualifiers=FIL&metricKeys=new_uncovered/);
+  assert.equal(urls[1], "https://sonarcloud.io/api/sources/lines?key=o_k%3Aa.tsx&pullRequest=9");
+  assert.equal(urls.length, 3);
+});
+
+test("asks for at most five files, and gives an empty or failed answer as it is", async () => {
+  const many = Array.from({ length: 7 }, (_, index) => ({
+    key: `k${index}`,
+    path: `p${index}`,
+    measures: [measure("new_uncovered_lines", "1")],
+  }));
+  const { sonar, urls } = setUp({ components: many }, ...Array.from({ length: 5 }, () => ({ sources: [] })));
+  assert.equal((await sonar.prUncovered(9)).length, 5);
+  assert.equal(urls.length, 6);
+  assert.deepEqual(await setUp({ components: [] }).sonar.prUncovered(9), []);
+  await assert.rejects(setUp(503).sonar.prUncovered(9), /answered 503/);
+});
+
 test("never reports a failed issue search as no issues", async () => {
   await assert.rejects(setUp(503).sonar.prIssues(12), /answered 503/);
 });

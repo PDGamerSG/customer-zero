@@ -4,6 +4,9 @@ import { loadTargetConfig, type TargetConfig } from "../target.ts";
 import type { CrewTarget } from "./types.ts";
 
 const MAX_SLOTS = 4;
+const DEFAULT_BRANCH_PREFIX = "customer-zero/";
+const MAX_PREFIX_CHARS = 40;
+const BRANCH_PREFIX = /^[a-z0-9-]+\/$/;
 
 export type LoadedTarget = {
   config: TargetConfig;
@@ -65,6 +68,16 @@ function isSlots(value: unknown): value is number {
   return Number.isInteger(value) && isPositive(value) && value <= MAX_SLOTS;
 }
 
+function isBranchPrefix(value: unknown): value is string {
+  return isText(value) && value.length <= MAX_PREFIX_CHARS && BRANCH_PREFIX.test(value);
+}
+
+function branchPrefix(data: Fields, read: Reader): string {
+  if (data["branchPrefix"] === undefined) return DEFAULT_BRANCH_PREFIX;
+  const what = `lower-case letters, digits and hyphens, then "/", at most ${MAX_PREFIX_CHARS} characters`;
+  return read("branchPrefix", isBranchPrefix, what);
+}
+
 function timing(read: Reader, path: string, key: string) {
   const data = read(key, isRecord, "an object");
   const inner = createReader(data, path, `crew.${key}.`);
@@ -76,7 +89,8 @@ function timing(read: Reader, path: string, key: string) {
   };
 }
 
-function crewTarget(config: TargetConfig, read: Reader, path: string): CrewTarget {
+function crewTarget(config: TargetConfig, data: Fields, path: string): CrewTarget {
+  const read = createReader(data, path, "crew.");
   const gate = timing(read, path, "gate");
   const required = gate.inner("required", isBoolean, "true or false");
   const { pollMs, timeoutMs } = timing(read, path, "checks");
@@ -86,6 +100,7 @@ function crewTarget(config: TargetConfig, read: Reader, path: string): CrewTarge
     name,
     forkRepo,
     baseBranch,
+    branchPrefix: branchPrefix(data, read),
     nodeBinary,
     testCommand,
     langs,
@@ -115,7 +130,7 @@ export function loadCrewTarget(path: string, env: NodeJS.ProcessEnv = process.en
       : resolve(config.repoPath, read("catalogue", isInner, "a path inside the target, or null"));
   return {
     config,
-    crew: crewTarget(config, read, path),
+    crew: crewTarget(config, data, path),
     remote: text(read, "remote"),
     links: read("links", isInnerList, "a list of paths inside the target"),
     sonarProjectKey: text(read, "sonarProjectKey"),

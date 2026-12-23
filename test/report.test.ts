@@ -226,6 +226,23 @@ test("two pull requests for one pair are two fixes, each with its own text and g
   );
 });
 
+test("two gate refusals of one item count as one rejected fix", () => {
+  const one = { ...hindi, itemId: "one" };
+  const events = [
+    at(1, 0, "gate-result", { ...one, passed: false, commitSha: "aaa" }),
+    at(2, 1, "gate-result", { ...one, passed: false, commitSha: "bbb" }),
+  ];
+  assert.equal(buildReportData(events, none).fixesRejectedByGate, 1);
+});
+
+test("an item refused once and merged later counts as one rejected fix", () => {
+  const events = [
+    at(1, 0, "gate-result", { ...tamil, passed: false, commitSha: "ccc" }),
+    at(2, 1, "pr-merged", { ...tamil, prUrl: "pr/2" }),
+  ];
+  assert.equal(buildReportData(events, none).fixesRejectedByGate, 1);
+});
+
 test("a pair parked and then merged no longer needs a person", () => {
   const events = [
     at(1, 0, "parked", { ...hindi, reason: "unsure" }),

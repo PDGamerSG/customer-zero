@@ -1,0 +1,41 @@
+{
+  "name": "documenso",
+  "repoPath": "../targets/documenso",
+  "nodeBinary": "$TARGET_NODE",
+  "adapter": "adapters/documenso/render-cli.mjs",
+  "langs": ["en", "de", "fr", "ja"],
+  "testCommand": "npm run test -w @documenso/email",
+  "forkRepo": "PDGamerSG/documenso",
+  "baseBranch": "main",
+  "crew": {
+    "remote": "fork",
+    "links": ["node_modules"],
+    "slotsDir": "../targets/worktrees",
+    "slots": 4,
+    "testDir": "packages/email/tests",
+    "testFileCommand": "cd packages/email && npx vitest run tests/{file}",
+    "sonarProjectKey": "PDGamerSG_documenso",
+    "checkName": "gate",
+    "catalogue": "packages/lib/translations/en/web.po",
+    "protectedPaths": [
+      ".github/",
+      ".husky/",
+      ".npmrc",
+      ".env",
+      "package.json",
+      "package-lock.json",
+      "sonar-project.properties",
+      "packages/email/package.json",
+      "packages/email/vitest.config.ts"
+    ],
+    "gate": { "required": true, "pollMs": 20000, "timeoutMs": 600000 },
+    "checks": { "pollMs": 20000, "timeoutMs": 1200000 },
+    "builderNotes": [
+      "Email render tests live in packages/email/tests and import the helper with: import { renderForTest } from './render-for-test'. It takes a React element (use createElement, the test files are .ts) and a language, and returns { html, text }. packages/email/tests/render-smoke.test.ts is an example.",
+      "The html has <!-- --> between text pieces. Remove those before checking a whole sentence.",
+      "Import templates as '@documenso/email/templates/<name>' and enums such as RecipientRole from '@prisma/client'.",
+      "Translations are in packages/lib/translations/<language>/web.po. The English message text is the key: if you change it, change the msgid in every language file too, or that language falls back to English."
+    ],
+    "branchPrefix": "customer-zero-followup/"
+  }
+}

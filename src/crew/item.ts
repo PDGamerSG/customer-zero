@@ -14,14 +14,14 @@ export function slotDir(target: CrewTarget, itemId: string): string {
   return resolve(join(target.slotsDir, `wt${(number % slots) + 1}`));
 }
 
-export function branchOf(item: WorkItem): string {
-  return `customer-zero/${item.id}`;
+export function branchOf({ branchPrefix }: Pick<CrewTarget, "branchPrefix">, item: WorkItem): string {
+  return `${branchPrefix}${item.id}`;
 }
 
 /** Puts the item's branch at `sha` in its slot and returns the slot's folder. */
 export async function checkoutItem(deps: CrewDeps, item: WorkItem, sha: string): Promise<string> {
   const dir = slotDir(deps.target, item.id);
-  await deps.git.checkoutAt(dir, branchOf(item), sha);
+  await deps.git.checkoutAt(dir, branchOf(deps.target, item), sha);
   return dir;
 }
 

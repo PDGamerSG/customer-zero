@@ -45,7 +45,7 @@ export async function publishItem(
   results: BuiltItem,
 ): Promise<PublishResult> {
   const { headSha } = results.verify;
-  const branch = branchOf(item);
+  const branch = branchOf(deps.target, item);
   const dir = await checkoutItem(deps, item, headSha);
   await deps.git.push(dir, branch);
   const body = cardOf(item, results, { gate: "waiting", commitSha: headSha, extra: [] });
@@ -85,7 +85,7 @@ async function mergeOnce(
   prNumber: number,
   headSha: string,
 ): Promise<PullRequest> {
-  const found = await deps.github.findPullRequest(branchOf(item));
+  const found = await deps.github.findPullRequest(branchOf(deps.target, item));
   if (found?.state === "MERGED" && found.number === prNumber && found.headSha === headSha) return found;
   return deps.github.merge(prNumber, headSha);
 }
@@ -118,6 +118,6 @@ export async function finishStopped(
   deps.log.event("parked", { ...pairOf(item), reason });
   logHandoff(deps, item, { from: "gatekeeper", to: "reporter", reason });
   if (prUrl === null) return;
-  const pullRequest = await deps.github.findPullRequest(branchOf(item));
+  const pullRequest = await deps.github.findPullRequest(branchOf(deps.target, item));
   if (pullRequest?.url === prUrl) await deps.github.comment(pullRequest.number, reason);
 }

@@ -36,6 +36,7 @@ export function createTarget(slotsDir: string): CrewTarget {
     name: "app",
     forkRepo: "owner/name",
     baseBranch: "main",
+    branchPrefix: "customer-zero/",
     slotsDir,
     slots: 4,
     nodeBinary: "/opt/node/bin/node",

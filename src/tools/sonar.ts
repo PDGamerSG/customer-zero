@@ -16,7 +16,11 @@ export type SonarIssue = {
   line: number | null;
   message: string;
 };
+export type UncoveredLine = { line: number; lineHits: number | null; conditions: number; coveredConditions: number };
+/** A file with new code that no test runs: the counts, and the lines when SonarQube names them. */
+export type UncoveredFile = { path: string; lines: number; conditions: number; uncovered: UncoveredLine[] };
 export type Sonar = {
+  prUncovered(pullRequest: number): Promise<UncoveredFile[]>;
   prGateStatus(pullRequest: number): Promise<GateStatus>;
   prIssues(pullRequest: number): Promise<SonarIssue[]>;
 };
@@ -40,6 +44,20 @@ type IssueSearch = {
   issues: { rule: string; severity: string; component: string; line?: number; message: string }[];
 };
 
+type Period = { value?: string };
+type ComponentTree = {
+  components: {
+    key: string;
+    path: string;
+    measures?: { metric: string; periods?: Period[]; period?: Period }[];
+  }[];
+};
+type SourceLines = {
+  sources: { line: number; lineHits?: number; conditions?: number; coveredConditions?: number; isNew?: boolean }[];
+};
+type Component = ComponentTree["components"][number];
+
+const MAX_UNCOVERED_FILES = 5;
 const DEFAULT_BASE_URL = "https://sonarcloud.io";
 const REQUEST_TIMEOUT_MS = 20_000;
 
@@ -123,6 +141,52 @@ async function prIssues(context: Context, pullRequest: number): Promise<SonarIss
   }));
 }
 
+function newMeasure({ measures = [] }: Component, metric: string): number {
+  const found = measures.find((measure) => measure.metric === metric);
+  return Number((found?.periods?.[0] ?? found?.period)?.value ?? 0);
+}
+
+/** The new lines of one file that no test runs, or runs on one side only. */
+async function uncoveredLines(context: Context, key: string, pullRequest: number): Promise<UncoveredLine[]> {
+  const answer = (await getJson(context, "/api/sources/lines", {
+    key,
+    pullRequest: String(pullRequest),
+  })) as SourceLines;
+  return answer.sources
+    .filter(({ isNew }) => isNew === true)
+    .map(({ line, lineHits, conditions = 0, coveredConditions = 0 }) => ({
+      line,
+      lineHits: lineHits ?? null,
+      conditions,
+      coveredConditions,
+    }))
+    .filter((one) => one.lineHits === 0 || one.coveredConditions < one.conditions);
+}
+
+async function prUncovered(context: Context, pullRequest: number): Promise<UncoveredFile[]> {
+  const answer = (await getJson(context, "/api/measures/component_tree", {
+    component: context.projectKey,
+    pullRequest: String(pullRequest),
+    qualifiers: "FIL",
+    metricKeys: "new_uncovered_lines,new_uncovered_conditions",
+    ps: "500",
+  })) as ComponentTree;
+  const files = answer.components
+    .map((component) => ({
+      key: component.key,
+      path: component.path,
+      lines: newMeasure(component, "new_uncovered_lines"),
+      conditions: newMeasure(component, "new_uncovered_conditions"),
+    }))
+    .filter(({ lines, conditions }) => lines > 0 || conditions > 0)
+    .slice(0, MAX_UNCOVERED_FILES);
+  const found: UncoveredFile[] = [];
+  for (const { key, ...file } of files) {
+    found.push({ ...file, uncovered: await uncoveredLines(context, key, pullRequest) });
+  }
+  return found;
+}
+
 export function createSonar(options: SonarOptions): Sonar {
   const context: Context = {
     projectKey: options.projectKey,
@@ -132,5 +196,6 @@ export function createSonar(options: SonarOptions): Sonar {
   return {
     prGateStatus: (pullRequest) => prGateStatus(context, pullRequest),
     prIssues: (pullRequest) => prIssues(context, pullRequest),
+    prUncovered: (pullRequest) => prUncovered(context, pullRequest),
   };
 }

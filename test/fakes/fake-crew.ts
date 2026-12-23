@@ -14,9 +14,11 @@ import { createFakeSonar } from "./fake-sonar.ts";
 import { createTarget, customers, item, limits } from "./fake-work.ts";
 
 export { FIXED_FILE, item, renderAll, renderOne };
+
 export type { RenderInput, World };
 
 export const TEST_FILE = "packages/email/tests/customer-zero-welcome-abcdef12.test.ts";
+export const PROOF_TEST = "test('greeting', () => {\n  expect(text, 'customer-zero: greeting has a name').not.toContain('Hi ,');\n});\n";
 
 export type Step = "judge" | "prove" | "fix" | "repair";
 type Script = (request: AgentRequest) => Partial<AgentResult> | void;
@@ -45,7 +47,7 @@ export function createFakeCrew() {
   const ruling = { verdict: "real-defect", file: FIXED_FILE, line: 4, reason: "No fallback." };
   const scripts: Record<Step, Script> = {
     judge: ({ cwd }) => verdict(ruling, cwd),
-    prove: ({ cwd }) => git.edit(cwd, TEST_FILE),
+    prove: ({ cwd }) => git.write(cwd, TEST_FILE, PROOF_TEST),
     fix: ({ cwd }) => {
       git.edit(cwd, FIXED_FILE);
       world.broken = false;
@@ -93,9 +95,11 @@ export function createFakeCrew() {
     async render(input) {
       return renderAll(world, input);
     },
-    async runTargetCommand(_dir, command) {
+    async runTargetCommand(cwd, command) {
       commands.push(command);
-      const failing = command.includes("vitest") && world.broken;
+      // At the proof commit the sources are the ones from before the fix.
+      const [latest] = await git.commitSubjects(cwd, git.base, "HEAD");
+      const failing = command.includes("vitest") && (world.broken || latest?.startsWith("test: show"));
       return failing ? { code: 1, output: "customer-zero: greeting has a name" } : { code: 0, output: "ok" };
     },
     log,

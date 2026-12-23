@@ -127,6 +127,72 @@ test("where ordinary showed the defect, only the lines that held it may change",
   assert.match(await run("Open {name}\nBye", [raw]), /still there in welcome for ordinary/);
 });
 
+const RAW = { rule: "empty-slot", field: "name", evidence: "{name}" };
+
+type Output = { lines: string[]; findings: CaseRender["findings"] };
+
+/** Verifies with chosen output of "ordinary" on one case, before and after the fix. */
+async function controlProblem(caseId: string, was: Output, is: Output): Promise<string> {
+  const crew = createFakeCrew();
+  let output = was;
+  crew.deps.render = async (input) =>
+    renderAll(crew.world, input).map((one) =>
+      one.customerId === "ordinary" && one.caseId === caseId
+        ? {
+            ...one,
+            text: output.lines.join("\n"),
+            html: output.lines.map((line) => `<p>${line}</p>`).join(""),
+            findings: output.findings,
+          }
+        : one,
+    );
+  const prove = await fixed(crew);
+  output = is;
+  const result = await verifyHead(crew.deps, item, prove);
+  return result.ok ? "" : result.problem;
+}
+
+function padded(line: string, groups: number): string {
+  return `${line} ${"\u200c\u200b\u200d ".repeat(groups)}`;
+}
+
+test("preview padding that grew with a shorter line is not a difference", async () => {
+  const was = { lines: [padded("Open {name}", 155), "Bye"], findings: [RAW] };
+  const is = (last: string) => ({ lines: [padded("Open a.pdf", 160), last], findings: [] });
+  assert.equal(await controlProblem("welcome", was, is("Bye")), "");
+  assert.match(await controlProblem("welcome", was, is("Goodbye")), /before: Bye\nafter: Goodbye/);
+});
+
+test("a finding open on another case before the fix does not fail the fix", async () => {
+  const was = { lines: ["Open {name}", "Bye"], findings: [RAW] };
+  assert.equal(await controlProblem("invite", was, was), "");
+  const changed = { lines: ["Open {name}", "Goodbye"], findings: [RAW] };
+  assert.match(await controlProblem("invite", was, changed), /invite for ordinary in en changed/);
+  const repaired = { lines: ["Open a.pdf", "Bye"], findings: [] };
+  assert.equal(await controlProblem("invite", was, repaired), "");
+  const stray = { lines: ["Open a.pdf", "Goodbye"], findings: [] };
+  assert.match(await controlProblem("invite", was, stray), /before: Bye\nafter: Goodbye/);
+});
+
+test("a new finding on a control render fails", async () => {
+  const clean = { lines: ["Open a.pdf"], findings: [] };
+  const found = { lines: ["Open a.pdf"], findings: [RAW] };
+  assert.match(await controlProblem("invite", clean, found), /new finding empty-slot in invite/);
+  const other = { rule: "raw-placeholder", field: null, evidence: "{x}" };
+  const was = { lines: ["Open {name}"], findings: [RAW] };
+  const is = { lines: ["Open {x}"], findings: [other] };
+  assert.match(await controlProblem("welcome", was, is), /new finding raw-placeholder/);
+});
+
+test("a problem never quotes a line of invisible characters only", async () => {
+  const was = { lines: ["a", "\u200c\u200b"], findings: [] };
+  const is = { lines: ["a", "\u200d"], findings: [] };
+  assert.match(
+    await controlProblem("welcome", was, is),
+    /before: \(only invisible preview padding\)\nafter: \(only invisible preview padding\)/,
+  );
+});
+
 test("quotes are whole lines, from the html when the text part is the same", () => {
   const render = (text: string, html: string): CaseRender => ({
     caseId: "c",
