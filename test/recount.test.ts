@@ -22,8 +22,17 @@ function at<K extends EventKind>(line: number, second: number, kind: K, data: Ev
 const step = (stepId: string, epochId = "e1", itemId = "one") => ({ itemId, stepId, epochId });
 const passed = { ...hindi, passed: true, commitSha: "aaa" };
 
+function recountOf(events: LoggedEvent[], report: string | null = null, minHours = 0, hostile: string[] = []) {
+  return recountRun({ events, skippedLines: [] }, report, minHours, hostile);
+}
+
+/** An event of a kind that EventKind does not list yet. */
+function unlisted(line: number, second: number, kind: string, data: Record<string, unknown>): LoggedEvent {
+  return { ...at(line, second, "run-start", data), kind } as unknown as LoggedEvent;
+}
+
 function checkOf(name: string, events: LoggedEvent[], report: string | null = null, minHours = 0) {
-  const { checks } = recountRun({ events, skippedLines: [] }, report, minHours);
+  const { checks } = recountOf(events, report, minHours);
   const check = checks.find((each) => each.name === name);
   assert.ok(check, name);
   return check;
@@ -96,7 +105,7 @@ test("gate-before-merge passes a merge whose last gate passed", () => {
   ];
   const check = checkOf("gate-before-merge", events);
   assert.equal(check.ok, true);
-  assert.equal(check.detail, "0 of 1 merges have no passed gate before them");
+  assert.equal(check.detail, "0 of 1 merge has no passed gate before it");
 });
 
 test("gate-before-merge names merges after a failed, skipped, missing or other item's gate", () => {
@@ -134,7 +143,7 @@ test("report-matches-log ignores the ledger line, added text and CRLF endings", 
   const given = `A note on top.\n${nightReport}`.replaceAll("\n", "\r\n");
   const check = checkOf("report-matches-log", night, given);
   assert.equal(check.ok, true);
-  assert.match(check.detail, /^(\d+) of \1 report lines match$/);
+  assert.match(check.detail, /^(\d+) of \1 lines rebuilt from the log are in the report; 1 other line in the report$/);
 });
 
 test("report-matches-log fails a changed number and quotes the first missing line", () => {
@@ -145,7 +154,7 @@ test("report-matches-log fails a changed number and quotes the first missing lin
 });
 
 test("without a report there are four checks and the text says why", () => {
-  const recount = recountRun({ events: night, skippedLines: [] }, null, 0);
+  const recount = recountOf(night);
   assert.equal(recount.checks.length, 4);
   assert.match(renderRecount(recount), /No report was given/);
 });
@@ -164,7 +173,7 @@ test("a restart in the middle of fix says what was cut, skipped and run again", 
     at(10, 606, "run-resume", {}),
     at(11, 607, "step-skipped-already-done", step("fix")),
   ];
-  const recount = recountRun({ events, skippedLines: [] }, null, 0);
+  const recount = recountOf(events);
   assert.deepEqual(recount.restarts, [
     { line: 4, at: events[3]?.ts, cutStep: "fix", skipped: ["judge", "prove"], ranAgain: true },
     { line: 10, at: events[9]?.ts, cutStep: null, skipped: ["fix"], ranAgain: false },
@@ -178,7 +187,7 @@ test("a restart in the middle of fix says what was cut, skipped and run again", 
 
 test("a cut step that never starts again is said to have not run again", () => {
   const events = [at(1, 0, "step-start", step("gate")), at(2, 1, "run-resume", {})];
-  const recount = recountRun({ events, skippedLines: [] }, null, 0);
+  const recount = recountOf(events);
   assert.equal(recount.restarts[0]?.ranAgain, false);
   assert.match(renderRecount(recount), /cut step gate, which did not run again; skipped as already done: none\./);
 });
@@ -194,35 +203,131 @@ test("customers with findings come first, and a pair rendered again counts once"
     at(6, 5, "pair-rendered", hindi),
     at(7, 6, "pair-rendered", { ...hindi, templateId: "invite" }),
   ];
-  const recount = recountRun({ events, skippedLines: [] }, null, 0);
+  const recount = recountOf(events);
   assert.deepEqual(recount.customers, [
     { customerId: "hindi", cases: 2, casesWithFindings: 1 },
     { customerId: "emoji", cases: 1, casesWithFindings: 0 },
   ]);
-  assert.match(renderRecount(recount), /hindi: 1 of 2 .*\nCustomer emoji: 0 of 1 /);
+  assert.match(renderRecount(recount), /hindi: 1 of 2 .*\nCustomer emoji: 0 of 1 rendered case had/);
 });
 
 test("a cut last line does not stop the recount and is counted", () => {
   const path = join(dir, "night.jsonl");
   const line = JSON.stringify({ ts: "2026-12-22T01:00:00.000Z", runId: "night", seq: 1, kind: "run-start", data: {} });
   writeFileSync(path, `${line}\n{"ts":"2026-`);
-  const recount = recountRun(readRunLog(path), null, 0);
+  const recount = recountRun(readRunLog(path), null, 0, []);
   assert.equal(recount.events, 1);
-  assert.match(renderRecount(recount), /^Unreadable log lines: 1 \(log lines 2\)$/m);
+  assert.match(renderRecount(recount), /^Unreadable log lines: 1 \(log line 2\)$/m);
 });
 
 test("the text names the time zone and ends with the verdict", () => {
-  const passing = renderRecount(recountRun({ events: night, skippedLines: [] }, nightReport, 0));
+  const passing = renderRecount(recountOf(night, nightReport));
   assert.match(passing, /^First event: .*2026.*\d\d:\d\d:\d\d \S+$/m);
   assert.ok(passing.endsWith("\nAll 5 checks passed.\n"));
-  const failing = renderRecount(recountRun({ events: night, skippedLines: [] }, null, 6));
+  const failing = renderRecount(recountOf(night, null, 6));
   assert.match(failing, /^Check span: .* \(log lines 1, 4\): FAILED$/m);
   assert.ok(failing.endsWith("\n1 of 4 checks failed.\n"));
 });
 
 test("an empty log is recounted without a crash", () => {
-  const text = renderRecount(recountRun({ events: [], skippedLines: [] }, null, 0));
+  const text = renderRecount(recountOf([]));
   assert.match(text, /^Run: not recorded$/m);
   assert.match(text, /^First event: not recorded$/m);
   assert.match(text, /^Longest silence: none$/m);
+});
+
+test("a log that names hostile customers leaves them out of everything shown", () => {
+  const listed = { templateId: "welcome", customerId: "villain", itemId: "three" };
+  const prefixed = { templateId: "welcome", customerId: "hostile-link", itemId: "four" };
+  const events = [
+    ...night,
+    at(5, 4, "pair-rendered", listed),
+    at(6, 5, "finding", { ...listed, rule: "secret-rule" }),
+    at(7, 6, "parked", { ...listed, reason: "secret-reason" }),
+    at(8, 7, "pair-rendered", prefixed),
+    at(9, 8, "fix-result", { ...prefixed, ok: false, error: "secret-error" }),
+  ];
+  // The report of the public events only, with the working time of the whole night.
+  const report = nightReport.replace(/True working time: .*/, "True working time: 0h 0m 8s");
+  const recount = recountOf(events, report, 0, ["villain"]);
+  assert.deepEqual(recount.customers.map(({ customerId }) => customerId), ["hindi"]);
+  assert.equal(recount.checks.at(-1)?.ok, true, recount.checks.at(-1)?.detail);
+  // An empty report makes the check quote a rebuilt line.
+  for (const given of [null, nightReport, ""]) {
+    const shown = recountOf(events, given, 0, ["villain"]);
+    assert.doesNotMatch(JSON.stringify(shown) + renderRecount(shown), /villain|hostile-link|secret/);
+  }
+});
+
+test("the hostile counts come from the last hostile-checked event that has both", () => {
+  const events = [
+    unlisted(1, 0, "hostile-checked", { passed: 1, heldForReview: 1 }),
+    unlisted(2, 1, "hostile-checked", { passed: 1140, heldForReview: 3, detail: "secret" }),
+    unlisted(3, 2, "hostile-checked", { passed: "9", heldForReview: 0 }),
+  ];
+  const recount = recountOf(events);
+  assert.deepEqual(recount.hostileChecks, { passed: 1140, heldForReview: 3 });
+  assert.match(renderRecount(recount), /^Hostile checks: 1140 passed, 3 held for private review\.$/m);
+  const without = recountOf(night);
+  assert.equal(without.hostileChecks, null);
+  assert.match(renderRecount(without), /^Hostile checks: none in this log\.$/m);
+});
+
+test("two pull requests for one item fail when its first customer changed", () => {
+  const events = [
+    at(1, 0, "pr-opened", { ...hindi, prUrl: "pr/1" }),
+    at(2, 1, "pr-opened", { ...tamil, itemId: "one", prUrl: "pr/2" }),
+  ];
+  const check = checkOf("one-pull-request-per-item", events);
+  assert.deepEqual(check.lines, [2]);
+  assert.equal(check.detail, "1 of 2 pr-opened events name a second pull request (1 item)");
+});
+
+test("a gate of the same item counts for another first customer, and the pair without an itemId", () => {
+  const bare = { templateId: "welcome", customerId: "hindi" };
+  const events = [
+    at(1, 0, "gate-result", passed),
+    at(2, 1, "pr-merged", { ...tamil, itemId: "one", prUrl: "pr/1" }),
+    at(3, 2, "gate-result", { ...bare, passed: true, commitSha: "bbb" }),
+    at(4, 3, "pr-merged", { ...bare, prUrl: "pr/2" }),
+    at(5, 4, "pr-merged", { ...bare, customerId: "tamil", prUrl: "pr/3" }),
+  ];
+  assert.deepEqual(checkOf("gate-before-merge", events).lines, [5]);
+});
+
+test("a step that failed, parked or ended with the run was not cut", () => {
+  const enders = [
+    unlisted(2, 1, "crew-error", {}),
+    at(2, 1, "parked", { ...hindi, reason: "unsure" }),
+    at(2, 1, "run-end", {}),
+  ];
+  for (const ender of enders) {
+    const events = [at(1, 0, "step-start", step("fix")), ender, at(3, 2, "run-resume", {})];
+    assert.equal(recountOf(events).restarts[0]?.cutStep, null, ender.kind);
+  }
+});
+
+test("events after run-end are not expected in the report", () => {
+  const ended = [...night, at(5, 4, "run-end", {})];
+  const report = renderReportMarkdown(buildReportData(ended, ledger), buildReportDetails(ended));
+  const events = [
+    ...ended,
+    unlisted(7, 5, "agent-progress", {}),
+    unlisted(8, 6, "crew-error", {}),
+  ];
+  // Line 6 is unreadable and after the end, so the report does not list it.
+  const recount = recountRun({ events, skippedLines: [6] }, report, 0, []);
+  assert.equal(recount.checks.at(-1)?.ok, true, recount.checks.at(-1)?.detail);
+  assert.equal(recount.eventsAfterEnd, 2);
+  assert.equal(recount.workingMs, 4_000);
+  assert.equal(recount.events, 7);
+  assert.match(renderRecount(recount), /^Events after the end of the run: 2\. The report was written before them\.$/m);
+  assert.doesNotMatch(renderRecount(recountOf(ended)), /after the end/);
+});
+
+test("an added false line is counted, and so is a repeated true one", () => {
+  const given = `${nightReport}- Fixes merged: 40\n- Fixes merged: 1\n| --- | --- |\n\n- Ledger: anything\n`;
+  const check = checkOf("report-matches-log", night, given);
+  assert.equal(check.ok, true);
+  assert.match(check.detail, /; 2 other lines in the report$/);
 });

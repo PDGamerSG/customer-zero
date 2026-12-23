@@ -2,11 +2,10 @@ import {
   buildReportData,
   buildReportDetails,
   formatDuration,
-  itemKey,
   ofKind,
   renderReportMarkdown,
 } from "./report.ts";
-import type { LoggedEvent, RunLogContents } from "./runlog.ts";
+import type { LoggedEvent, PairData, RunLogContents } from "./runlog.ts";
 
 export type Check = { name: string; ok: boolean; detail: string; lines: number[] };
 export type Restart = {
@@ -17,6 +16,7 @@ export type Restart = {
   ranAgain: boolean;
 };
 export type CustomerCount = { customerId: string; cases: number; casesWithFindings: number };
+export type HostileChecks = { passed: number; heldForReview: number };
 export type Recount = {
   runId: string;
   events: number;
@@ -29,6 +29,10 @@ export type Recount = {
   longestSilence: { ms: number; line: number } | null;
   restarts: Restart[];
   customers: CustomerCount[];
+  /** Counts only: what hostile customers found is private. */
+  hostileChecks: HostileChecks | null;
+  /** Events logged after the last run-end, which the report cannot hold. */
+  eventsAfterEnd: number;
   checks: Check[];
 };
 
@@ -39,13 +43,21 @@ const NOTHING = "nothing to check";
 /** The ledger is not in the log, so this line of a report cannot be rebuilt. */
 const LEDGER_LINE = "- Ledger:";
 const NO_LEDGER = { clean: 0, fixed: 0, parked: 0, rejected: 0 };
+/** After one of these, an unfinished step was not cut by a kill. Some kinds are newer than EventKind. */
+const STEP_ENDERS = new Set<string>(["parked", "crew-error", "run-end"]);
+const DIVIDER = /^[|\s:-]+$/;
+
+function plural(count: number, one: string, many: string): string {
+  return count === 1 ? one : many;
+}
 
 function spanBetween(first: LoggedEvent | undefined, last: LoggedEvent | undefined): number {
   return first && last ? Date.parse(last.ts) - Date.parse(first.ts) : 0;
 }
 
 /** A check whose violations are log lines, out of `total` things looked at. */
-function counted(name: string, lines: number[], total: number, what: string): Check {
+function counted(name: string, lines: number[], total: number, one: string, many: string): Check {
+  const what = plural(total, one, many);
   const detail = total === 0 ? NOTHING : `${lines.length} of ${total} ${what}`;
   return { name, ok: lines.length === 0, detail, lines };
 }
@@ -71,7 +83,7 @@ function isStep(event: LoggedEvent): event is StepEvent {
 }
 
 function noStepTwice(events: LoggedEvent[]): Check {
-  const steps = events.filter(isStep);
+  const steps = events.filter((event) => isStep(event));
   const done = new Set<string>();
   const lines: number[] = [];
   for (const step of steps) {
@@ -79,7 +91,14 @@ function noStepTwice(events: LoggedEvent[]): Check {
     if (done.has(key)) lines.push(step.line);
     if (step.kind === "step-done") done.add(key);
   }
-  return counted("no-step-twice", lines, steps.length, "step events repeat a finished step");
+  const one = "step event repeats a finished step";
+  const many = "step events repeat a finished step";
+  return counted("no-step-twice", lines, steps.length, one, many);
+}
+
+/** The work item an event is about. Its first customer can change between two passes. */
+function workItemKey({ itemId, templateId, customerId }: PairData): string {
+  return JSON.stringify(itemId === undefined ? [templateId, customerId] : [itemId]);
 }
 
 function onePullRequestPerItem(events: LoggedEvent[]): Check {
@@ -87,41 +106,91 @@ function onePullRequestPerItem(events: LoggedEvent[]): Check {
   const lines: number[] = [];
   const opened = ofKind(events, "pr-opened");
   for (const { data, line } of opened) {
-    const key = itemKey(data);
+    const key = workItemKey(data);
     const first = urls.get(key);
     if (first === undefined) urls.set(key, data.prUrl);
     else if (first !== data.prUrl) lines.push(line);
   }
-  const what = `pr-opened events name a second pull request (${urls.size} items)`;
-  return counted("one-pull-request-per-item", lines, opened.length, what);
+  const items = `(${urls.size} ${plural(urls.size, "item", "items")})`;
+  const one = `pr-opened event names a second pull request ${items}`;
+  const many = `pr-opened events name a second pull request ${items}`;
+  return counted("one-pull-request-per-item", lines, opened.length, one, many);
 }
 
 function gateBeforeMerge(events: LoggedEvent[]): Check {
   const gates = ofKind(events, "gate-result");
   const merges = ofKind(events, "pr-merged");
   const ungated = merges.filter(({ data, line }) => {
-    const key = itemKey(data);
-    const gate = gates.findLast((event) => event.line < line && itemKey(event.data) === key)?.data;
+    const key = workItemKey(data);
+    const gate = gates.findLast((event) => event.line < line && workItemKey(event.data) === key)?.data;
     return !gate?.passed || gate.skipped === true;
   });
   const lines = ungated.map(({ line }) => line);
-  return counted("gate-before-merge", lines, merges.length, "merges have no passed gate before them");
+  const one = "merge has no passed gate before it";
+  const many = "merges have no passed gate before them";
+  return counted("gate-before-merge", lines, merges.length, one, many);
+}
+
+/** The log as it was when the report was written: up to the last run-end, or all of it. */
+function atRunEnd(contents: RunLogContents): RunLogContents {
+  const end = contents.events.findLast(({ kind }) => kind === "run-end");
+  if (!end) return contents;
+  return {
+    events: contents.events.filter(({ line }) => line <= end.line),
+    skippedLines: contents.skippedLines.filter((line) => line < end.line),
+  };
+}
+
+/** Without the events of hostile customers, so that nothing built from these can name one. */
+function publicEvents(events: LoggedEvent[], hostileIds: ReadonlySet<string>): LoggedEvent[] {
+  return events.filter(({ data }) => {
+    const { customerId } = data as { customerId?: unknown };
+    if (typeof customerId !== "string") return true;
+    return !hostileIds.has(customerId) && !customerId.startsWith("hostile-");
+  });
+}
+
+function workingTimeOf(events: LoggedEvent[]): number {
+  return buildReportData(events, NO_LEDGER).workingMs;
+}
+
+function isContent(line: string): boolean {
+  return line.trim() !== "" && !line.startsWith(LEDGER_LINE);
 }
 
 /** The lines of the report that the log alone can give, without the blank ones. */
-function claimsOf({ events, skippedLines }: RunLogContents): string[] {
-  const data = buildReportData(events, NO_LEDGER);
-  const rebuilt = renderReportMarkdown(data, buildReportDetails(events, skippedLines));
-  return rebuilt.split("\n").filter((line) => line !== "" && !line.startsWith(LEDGER_LINE));
+function claimsOf(ended: RunLogContents, hostileIds: ReadonlySet<string>): string[] {
+  const events = publicEvents(ended.events, hostileIds);
+  // Time names no customer, so the working time counts every event, as the report did.
+  const data = { ...buildReportData(events, NO_LEDGER), workingMs: workingTimeOf(ended.events) };
+  const details = buildReportDetails(events, ended.skippedLines);
+  return renderReportMarkdown(data, details).split("\n").filter((line) => isContent(line));
 }
 
-function reportMatchesLog(contents: RunLogContents, report: string): Check {
-  const given = new Set(report.split(/\r?\n/));
-  const claims = claimsOf(contents);
+/** How many lines of the report the log cannot vouch for. A rebuilt line vouches for one. */
+function unvouched(given: string[], claims: string[]): number {
+  const left = new Map<string, number>();
+  for (const claim of claims) left.set(claim, (left.get(claim) ?? 0) + 1);
+  let others = 0;
+  for (const line of given) {
+    if (!isContent(line) || DIVIDER.test(line)) continue;
+    const count = left.get(line) ?? 0;
+    if (count > 0) left.set(line, count - 1);
+    else others += 1;
+  }
+  return others;
+}
+
+function reportMatchesLog(claims: string[], report: string): Check {
+  const lines = report.split(/\r?\n/);
+  const given = new Set(lines);
   const missing = claims.filter((claim) => !given.has(claim));
-  const matched = `${claims.length - missing.length} of ${claims.length} report lines match`;
+  const others = unvouched(lines, claims);
+  const matched = `${claims.length - missing.length} of ${claims.length} lines rebuilt from the log are in the report`;
+  const extra = `${others} other ${plural(others, "line", "lines")} in the report`;
   const [first] = missing;
-  const detail = first === undefined ? matched : `${matched}, first missing: "${first}"`;
+  const quote = first === undefined ? "" : `, first missing: "${first}"`;
+  const detail = `${matched}; ${extra}${quote}`;
   return { name: "report-matches-log", ok: first === undefined, detail, lines: [] };
 }
 
@@ -141,21 +210,21 @@ function untilRestart(events: LoggedEvent[]): LoggedEvent[] {
   return next < 0 ? events : events.slice(0, next);
 }
 
-/** The last step started, if it never finished. The crew runs one step at a time. */
+/** The newest step started, if nothing ended it. The crew does one step at a time, over all items. */
 function cutStart(events: LoggedEvent[]): StepEvent | null {
   const start = ofKind(events, "step-start").at(-1);
   if (!start) return null;
   const key = stepKey(start);
-  const finished = ofKind(events, "step-done").some(
-    (done) => done.line > start.line && stepKey(done) === key,
+  const ended = events.some(
+    (event) =>
+      event.line > start.line &&
+      (STEP_ENDERS.has(event.kind) || (event.kind === "step-done" && stepKey(event) === key)),
   );
-  return finished ? null : start;
+  return ended ? null : start;
 }
 
 function restartOf(events: LoggedEvent[], index: number, resume: LoggedEvent): Restart {
-  const before = events.slice(0, index);
-  const previous = before.findLastIndex(({ kind }) => kind === "run-resume");
-  const cut = cutStart(before.slice(previous + 1));
+  const cut = cutStart(events.slice(0, index));
   const after = events.slice(index + 1);
   const skipped = ofKind(untilRestart(after), "step-skipped-already-done")
     .filter(({ data }) => !cut || data["itemId"] === cut.data["itemId"])
@@ -200,15 +269,37 @@ function customersOf(events: LoggedEvent[]): CustomerCount[] {
   );
 }
 
-export function recountRun(contents: RunLogContents, report: string | null, minHours: number): Recount {
+function isHostileCounts(data: unknown): data is HostileChecks {
+  const { passed, heldForReview } = data as Record<string, unknown>;
+  return typeof passed === "number" && typeof heldForReview === "number";
+}
+
+/** The counts of the last hostile-checked event that has both. */
+function hostileChecksOf(events: LoggedEvent[]): HostileChecks | null {
+  const found = events
+    .filter(({ kind }) => (kind as string) === "hostile-checked")
+    .map(({ data }): unknown => data)
+    .findLast((data) => isHostileCounts(data));
+  // Only the two counts: whatever else the event says stays private.
+  return found ? { passed: found.passed, heldForReview: found.heldForReview } : null;
+}
+
+export function recountRun(
+  contents: RunLogContents,
+  report: string | null,
+  minHours: number,
+  hostileCustomerIds: readonly string[],
+): Recount {
   const { events, skippedLines } = contents;
+  const hostileIds = new Set(hostileCustomerIds);
+  const ended = atRunEnd(contents);
   const checks = [
     spanCheck(events, minHours),
     noStepTwice(events),
     onePullRequestPerItem(events),
     gateBeforeMerge(events),
   ];
-  if (report !== null) checks.push(reportMatchesLog(contents, report));
+  if (report !== null) checks.push(reportMatchesLog(claimsOf(ended, hostileIds), report));
   return {
     runId: events[0]?.runId ?? "",
     events: events.length,
@@ -216,10 +307,12 @@ export function recountRun(contents: RunLogContents, report: string | null, minH
     startedAt: events[0]?.ts ?? "",
     endedAt: events.at(-1)?.ts ?? "",
     spanMs: spanBetween(events[0], events.at(-1)),
-    workingMs: buildReportData(events, NO_LEDGER).workingMs,
+    workingMs: workingTimeOf(ended.events),
     longestSilence: longestSilence(events),
     restarts: restartsOf(events),
-    customers: customersOf(events),
+    customers: customersOf(publicEvents(events, hostileIds)),
+    hostileChecks: hostileChecksOf(events),
+    eventsAfterEnd: events.length - ended.events.length,
     checks,
   };
 }
@@ -241,7 +334,8 @@ function localTime(ts: string): string {
 }
 
 function logLines(lines: number[]): string {
-  return lines.length === 0 ? "" : ` (log lines ${lines.join(", ")})`;
+  const noun = plural(lines.length, "line", "lines");
+  return lines.length === 0 ? "" : ` (log ${noun} ${lines.join(", ")})`;
 }
 
 function silenceText(silence: Recount["longestSilence"]): string {
@@ -257,7 +351,19 @@ function restartText({ line, at, cutStep, skipped, ranAgain }: Restart): string 
 }
 
 function customerText({ customerId, cases, casesWithFindings }: CustomerCount): string {
-  return `Customer ${customerId}: ${casesWithFindings} of ${cases} rendered cases had a finding.`;
+  const noun = plural(cases, "case", "cases");
+  return `Customer ${customerId}: ${casesWithFindings} of ${cases} rendered ${noun} had a finding.`;
+}
+
+function hostileText(checks: HostileChecks | null): string {
+  if (!checks) return "Hostile checks: none in this log.";
+  return `Hostile checks: ${checks.passed} passed, ${checks.heldForReview} held for private review.`;
+}
+
+function afterEndText(count: number): string[] {
+  if (count === 0) return [];
+  const them = plural(count, "it", "them");
+  return [`Events after the end of the run: ${count}. The report was written before ${them}.`];
 }
 
 function checkText({ name, ok, detail, lines }: Check): string {
@@ -283,10 +389,12 @@ export function renderRecount(recount: Recount): string {
     `Working time, without pauses of 5 minutes or more: ${formatDuration(recount.workingMs)}`,
     `Longest silence: ${silenceText(recount.longestSilence)}`,
     `Restarts: ${restarts.length}`,
-    ...restarts.map(restartText),
-    ...customers.map(customerText),
+    ...restarts.map((restart) => restartText(restart)),
+    ...customers.map((customer) => customerText(customer)),
+    hostileText(recount.hostileChecks),
+    ...afterEndText(recount.eventsAfterEnd),
     ...(compared ? [] : ["No report was given, so no report was compared with the log."]),
-    ...checks.map(checkText),
+    ...checks.map((check) => checkText(check)),
     verdictText(checks),
   ];
   return `${lines.join("\n")}\n`;

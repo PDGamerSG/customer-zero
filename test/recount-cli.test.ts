@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { createRunLog } from "../src/runlog.ts";
+import { recountRun } from "../src/recount.ts";
+import { createRunLog, readRunLog } from "../src/runlog.ts";
 
 const root = mkdtempSync(join(tmpdir(), "recount-cli-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -41,6 +42,34 @@ test("compares report.md when the folder has one", () => {
   const result = recount(folder, "--min-hours", "0");
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stdout, /Check report-matches-log: .*FAILED\n1 of 5 checks failed\.\n$/);
+});
+
+test("--json prints the recount and nothing else, with the same exit codes", () => {
+  const folder = runFolder("json");
+  const log = createRunLog(folder, "night");
+  log.event("pair-rendered", { templateId: "welcome", customerId: "hostile-link" });
+  writeFileSync(join(folder, "report.md"), "# Morning report\n");
+  const result = recount(folder, "--json", "--min-hours", "0");
+  const contents = readRunLog(join(folder, "night.jsonl"));
+  const expected = recountRun(contents, "# Morning report\n", 0, []);
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.stdout, `${JSON.stringify(expected, null, 2)}\n`);
+  assert.doesNotMatch(result.stdout, /hostile-link/);
+  assert.equal(recount(runFolder("json-ok"), "--json", "--min-hours", "0").status, 0);
+  const wrong = recount(join(root, "absent"), "--json");
+  assert.deepEqual([wrong.status, wrong.stdout], [2, ""]);
+  assert.match(wrong.stderr, /No run log/);
+});
+
+test("refuses a folder or a log that leads outside the allowed folders", () => {
+  const linked = join(root, "linked");
+  mkdirSync(linked);
+  symlinkSync("/etc/hosts", join(linked, "night.jsonl"));
+  for (const folder of ["/", linked]) {
+    const result = recount(folder);
+    assert.deepEqual([result.status, result.stdout], [2, ""], folder);
+    assert.match(result.stderr, /is outside the allowed folders/);
+  }
 });
 
 test("exits 2 with a message for a wrong call or a missing or broken log", () => {
