@@ -104,6 +104,14 @@ Clean pairs: 1
   );
 });
 
+test("what the Judge cost is money spent", () => {
+  const verdict = { ...hindi, verdict: "deliberate", file: "a", line: 1, reason: "r", sessionId: null };
+  const events = [at(1, 0, "verdict", { ...verdict, cost_usd: 0.125 }), at(2, 1, "verdict", verdict)];
+  const data = buildReportData(events, none);
+  assert.equal(data.costUsd, 0.125);
+  assert.equal(data.fixResultsWithoutCost, 0);
+});
+
 test("a night with no findings prints its zeros", () => {
   const events = [at(1, 0, "pair-rendered", hindi), at(2, 1, "pair-clean", hindi)];
   const markdown = report(events);
@@ -189,6 +197,37 @@ test("a pair parked and then merged no longer needs a person", () => {
   ];
   assert.equal(buildReportData(events, none).parked, 0);
   assert.deepEqual(buildReportDetails(events).needsYou, []);
+});
+
+test("items that share a pair are fixed, gated and parked apart", () => {
+  const one = { ...hindi, itemId: "one" };
+  const two = { ...hindi, itemId: "two" };
+  const events = [
+    at(1, 0, "pair-rendered", one),
+    at(2, 1, "pair-rendered", two),
+    at(3, 2, "parked", { ...two, reason: "unsure" }),
+    at(4, 3, "fix-result", { ...one, ok: true, before: "a", after: "b" }),
+    at(5, 4, "gate-result", { ...one, passed: true, commitSha: "aaa" }),
+    at(6, 5, "gate-result", { ...two, passed: false, commitSha: "bbb" }),
+    at(7, 6, "pr-merged", { ...one, prUrl: "pr/1" }),
+  ];
+  const data = buildReportData(events, none);
+  assert.equal(data.pairsRendered, 1);
+  assert.equal(data.parked, 1);
+  const { fixed, needsYou } = buildReportDetails(events);
+  assert.deepEqual(fixed.map(({ before, gate }) => [before, gate]), [["a", "passed aaa"]]);
+  assert.deepEqual(needsYou, [{ ...two, reason: "unsure" }]);
+});
+
+test("a skipped gate is shown as not checked and is not a rejection", () => {
+  const events = [
+    at(1, 0, "gate-result", { ...hindi, passed: false, skipped: true, commitSha: "ddd" }),
+    at(2, 1, "pr-merged", { ...hindi, prUrl: "pr/1" }),
+  ];
+  assert.equal(buildReportData(events, none).fixesRejectedByGate, 0);
+  const { fixed, wrong } = buildReportDetails(events);
+  assert.equal(fixed[0]?.gate, "not checked ddd");
+  assert.deepEqual(wrong, []);
 });
 
 test("a pair merged and then parked still needs a person", () => {

@@ -5,7 +5,7 @@ import { readFile, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { isKind, type CustomerKind } from "./customers.ts";
 import { runEchoCheck, type Finding, type RuleId } from "./echo/check.ts";
-import { splitGraphemes } from "./echo/graphemes.ts";
+import { cutAtGrapheme } from "./echo/graphemes.ts";
 
 export {
   inspectHostile,
@@ -322,15 +322,6 @@ function compareFindings(first: TargetFinding, second: TargetFinding): number {
   return compareKeys(keys(first), keys(second));
 }
 
-function quote(text: string): string {
-  let short = "";
-  for (const grapheme of splitGraphemes(text)) {
-    if (short.length + grapheme.length > MAX_QUOTE) break;
-    short += grapheme;
-  }
-  return short;
-}
-
 function uniqueOccurrences(findings: TargetFinding[]): WorkItem["occurrences"] {
   const byKey = new Map(
     findings.map(({ customerId, lang }) => [
@@ -359,7 +350,7 @@ function toWorkItem(key: string, findings: TargetFinding[]): WorkItem {
     caller,
     rule,
     field,
-    before: quote(first.evidence),
+    before: cutAtGrapheme(first.evidence, MAX_QUOTE),
     customers,
     langs: sortedUnique(ordered.map(({ lang }) => lang)),
     where: sortedUnique(ordered.flatMap(({ where }) => where ?? [])),
