@@ -1,5 +1,5 @@
 import type { Complaint } from "./complaints.ts";
-import { collapseWhitespace } from "./echo/window.ts";
+import { needsYouEntries, oneLine, readable } from "./report-needs-you.ts";
 import type { HourRow, Plug } from "./report-night.ts";
 import { renderReportMarkdown, type ReportData, type ReportDetails } from "./report.ts";
 
@@ -28,17 +28,13 @@ const INK = "#1a1a1a";
 const CELL = "border:1px solid #d0d0d0;padding:4px 6px;text-align:left;vertical-align:top";
 const INVENTED = "The customers are invented. Every quote is from an email the crew rendered tonight.";
 
-function oneLine(text: string): string {
-  return collapseWhitespace(text).trim();
-}
-
 function counted(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
 function verdict({ fixed, needsYou, wrong }: ReportDetails): string {
   return [
-    `${counted(fixed.length, "email", "emails")} fixed`,
+    counted(fixed.length, "fix merged", "fixes merged"),
     counted(needsYou.length, "needs you", "need you"),
     `${counted(wrong.length, "thing", "things")} went wrong`,
   ].join(", ");
@@ -58,14 +54,17 @@ function section(title: string, blocks: Block[], empty: string): Block[] {
 }
 
 function needsYouBlocks({ needsYou }: ReportDetails): Block[] {
-  const items = needsYou.map(({ templateId, customerId, reason }) =>
-    line(`${templateId} / ${customerId}: ${oneLine(reason)}`),
-  );
+  const entries = needsYouEntries(needsYou);
+  const items = entries.map(({ text }) => line(text));
+  if (entries.length < needsYou.length) {
+    const groups = counted(entries.length, "group", "groups");
+    items.unshift(line(`${counted(needsYou.length, "item", "items")}, in ${groups}.`));
+  }
   return section("Needs you", items, "Nothing needs you.");
 }
 
 function wrongBlocks({ wrong }: ReportDetails): Block[] {
-  const items = wrong.map(({ line: at, what, detail }) => line(`Log line ${at}. ${what}: ${oneLine(detail)}`));
+  const items = wrong.map(({ line: at, what, detail }) => line(`Log line ${at}. ${what}: ${readable(detail)}`));
   return section("What went wrong tonight", items, "Nothing went wrong that we know of.");
 }
 
@@ -85,7 +84,7 @@ function complaintCard(complaint: Complaint): Block {
 }
 
 function complaintBlocks(complaints: Complaint[]): Block[] {
-  const cards = complaints.length > 0 ? complaints.map(complaintCard) : [line("No complaints: no fix was merged.")];
+  const cards = complaints.length > 0 ? complaints.map((complaint) => complaintCard(complaint)) : [line("No complaints: no fix was merged.")];
   return [{ kind: "heading", text: "Complaints received overnight" }, line(INVENTED), ...cards];
 }
 
@@ -101,18 +100,22 @@ function plugCard({ time, cut, kept, ranAgain }: Plug): Block {
 
 function plugBlocks(plugs: Plug[]): Block[] {
   if (plugs.length === 0) return [];
-  return [{ kind: "heading", text: "When the plug was pulled" }, ...plugs.map(plugCard)];
+  return [{ kind: "heading", text: "When the plug was pulled" }, ...plugs.map((plug) => plugCard(plug))];
 }
 
 function hourBlocks(hours: HourRow[]): Block[] {
-  const headings = ["Hour", "Emails rendered", "Fixes merged", "Restarts"];
-  const rows = hours.map(({ hour, rendered, merged, restarts }) => [
+  const checked = hours.some((row) => row.checked);
+  const headings = ["Hour", checked ? "Emails checked" : "Emails rendered", "Fixes merged", "Restarts"];
+  const rows = hours.map(({ hour, emails, merged, restarts }) => [
     hour,
-    String(rendered),
+    String(emails),
     String(merged),
     String(restarts),
   ]);
   const table: Block[] = rows.length > 0 ? [{ kind: "table", headings, rows }] : [];
+  if (checked) {
+    table.push(line("One email for one customer counts as one, in all its languages. Each pass counts it again."));
+  }
   return section("The night, hour by hour", table, "No hours were logged.");
 }
 
@@ -125,7 +128,7 @@ function numberBlocks({ runId, data, details }: ReportEmailInput): Block[] {
     .split("\n")
     .filter((text) => text !== "" && !(noLedger && text.startsWith("- Ledger:")))
     .map((text) => (text.startsWith("  - ") ? `Findings of rule ${text.slice(4)}` : text.slice(2)));
-  return section("Numbers", [`Run: ${runId}`, ...lines].map(line), "");
+  return section("Numbers", [`Run: ${runId}`, ...lines].map((text) => line(text)), "");
 }
 
 function blocksOf(input: ReportEmailInput, readerName: string | null, selfCheck: string | null): Block[] {
@@ -178,7 +181,7 @@ function rowHtml(tag: "th" | "td", cells: string[]): string {
 function htmlOf(block: Block): string {
   if (block.kind === "card") {
     const style = `border-left:3px solid ${ACCENT};padding:4px 0 4px 10px;margin:12px 0`;
-    return `<div style="${style}">${block.facts.map(factHtml).join("")}</div>`;
+    return `<div style="${style}">${block.facts.map((fact) => factHtml(fact)).join("")}</div>`;
   }
   if (block.kind === "table") {
     const rows = [rowHtml("th", block.headings), ...block.rows.map((cells) => rowHtml("td", cells))];
@@ -205,7 +208,7 @@ function htmlPage(title: string, blocks: Block[]): string {
     `<title>${escapeHtml(title)}</title>`,
     "</head>",
     `<body style="${style}">`,
-    ...blocks.map(htmlOf),
+    ...blocks.map((block) => htmlOf(block)),
     "</body>",
     "</html>",
     "",
@@ -215,11 +218,11 @@ function htmlPage(title: string, blocks: Block[]): string {
 /** Every text in the email that the crew, an agent or the log wrote, as the email shows it. */
 export function quotedTexts({ details, complaints }: ReportEmailInput): string[] {
   const quoted = [
-    ...details.needsYou.map(({ reason }) => reason),
-    ...details.wrong.map(({ detail }) => detail),
-    ...complaints.flatMap(({ sentence, after }) => [sentence, after]),
+    ...needsYouEntries(details.needsYou).map(({ reason }) => reason),
+    ...details.wrong.map(({ detail }) => readable(detail)),
+    ...complaints.flatMap(({ sentence, after }) => [oneLine(sentence), oneLine(after)]),
   ];
-  return quoted.map(oneLine).filter((text) => text !== "");
+  return quoted.filter((text) => text !== "");
 }
 
 export function renderReportEmail(
@@ -229,6 +232,6 @@ export function renderReportEmail(
 ): ReportEmail {
   const subject = verdict(input.details);
   const blocks = blocksOf(input, readerName, selfCheck);
-  const text = `${blocks.map(textOf).join("\n")}\n`;
+  const text = `${blocks.map((block) => textOf(block)).join("\n")}\n`;
   return { subject, html: htmlPage(subject, blocks), text };
 }

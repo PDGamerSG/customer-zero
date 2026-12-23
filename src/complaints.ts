@@ -19,6 +19,7 @@ const ENDINGS = new Map([
   ["value-cut-mid-character", "You stopped halfway."],
 ]);
 const OTHER_ENDING = "That is not right.";
+const AT_INPUT = "rejected-at-input";
 
 const DESCRIPTIONS = new Map([
   ["no-name", "A customer with no name"],
@@ -36,15 +37,21 @@ function pairKey(templateId: string, customerId: string): string {
   return JSON.stringify([templateId, customerId]);
 }
 
-/** The rule of the first finding logged for each template and customer. */
-function rulesByPair(events: LoggedEvent[]): Map<string, string> {
-  const rules = new Map<string, string>();
+/** All rules found for each template and customer, without those no fix is ever made for. */
+function rulesByPair(events: LoggedEvent[]): Map<string, Set<string>> {
+  const rules = new Map<string, Set<string>>();
   for (const event of events) {
-    if (event.kind !== "finding") continue;
+    if (event.kind !== "finding" || event.data.rule === AT_INPUT) continue;
     const key = pairKey(event.data.templateId, event.data.customerId);
-    if (!rules.has(key)) rules.set(key, event.data.rule);
+    rules.set(key, (rules.get(key) ?? new Set<string>()).add(event.data.rule));
   }
   return rules;
+}
+
+/** A finding names no work item, so two different rules cannot be told apart. */
+function onlyRule(rules: ReadonlySet<string> = new Set()): string {
+  const [rule = "", ...others] = rules;
+  return others.length === 0 ? rule : "";
 }
 
 /** A quote is never made up: without one, the sentence says so. */
@@ -63,7 +70,7 @@ export function complaintsFrom(
   const rules = rulesByPair(events);
   const known = new Set(customers.map(({ id }) => id));
   return details.fixed.map((fix) => {
-    const rule = rules.get(pairKey(fix.templateId, fix.customerId)) ?? "";
+    const rule = onlyRule(rules.get(pairKey(fix.templateId, fix.customerId)));
     const described = known.has(fix.customerId) ? DESCRIPTIONS.get(fix.customerId) : undefined;
     return { ...fix, customer: described ?? OTHER_DESCRIPTION, sentence: sentenceFor(rule, fix.before) };
   });

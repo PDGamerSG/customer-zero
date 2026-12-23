@@ -1,18 +1,19 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { complaintsFrom } from "../src/complaints.ts";
 import { loadCustomers } from "../src/customers.ts";
+import { recountRun } from "../src/recount.ts";
 import { visibleText } from "../src/echo/visible-text.ts";
 import { quotedTexts, renderReportEmail, type ReportEmailInput } from "../src/report-email.ts";
 import { writeReportEmail } from "../src/report-files.ts";
 import { hoursFrom, plugsFrom } from "../src/report-night.ts";
 import { checkReportEmail, selfCheckLine } from "../src/report-self-check.ts";
-import { buildReportData, buildReportDetails } from "../src/report.ts";
+import { buildReportData, buildReportDetails, renderReportMarkdown } from "../src/report.ts";
 import type { EventDataMap, EventKind, LoggedEvent } from "../src/runlog.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -115,7 +116,7 @@ test("complaints follow log order and describe each customer by id", () => {
 test("the sections come in order, in both parts, with the self-check last", () => {
   const { html, text } = renderReportEmail(inputOf(night, [16]), null, "Checked.");
   const order = [
-    "1 email fixed, 1 needs you, 2 things went wrong",
+    "1 fix merged, 1 needs you, 2 things went wrong",
     "Good morning.",
     "Needs you",
     "welcome / tamil: value is undefined in ${title}",
@@ -129,7 +130,7 @@ test("the sections come in order, in both parts, with the self-check last", () =
     "https://example.test/pull/1",
     "passed abc",
     "When the plug was pulled",
-    "fix (item i1)",
+    "Step that was cut: fix",
     "The night, hour by hour",
     "Numbers",
     "Fixes merged: 1",
@@ -150,16 +151,16 @@ test("the sections come in order, in both parts, with the self-check last", () =
 
 test("the subject counts in singular and plural, and says its zeros", () => {
   const subject = (events: LoggedEvent[]) => renderReportEmail(inputOf(events), null, null).subject;
-  assert.equal(subject([]), "0 emails fixed, 0 need you, 0 things went wrong");
+  assert.equal(subject([]), "0 fixes merged, 0 need you, 0 things went wrong");
   const one = [at(1, 0, "parked", { ...hindi, reason: "r" }), at(2, 1, "run-resume", {})];
-  assert.equal(subject(one), "0 emails fixed, 1 needs you, 1 thing went wrong");
+  assert.equal(subject(one), "0 fixes merged, 1 needs you, 1 thing went wrong");
   const two = [
     at(1, 0, "pr-merged", { ...hindi, prUrl: "pr/1" }),
     at(2, 1, "pr-merged", { ...tamil, prUrl: "pr/2" }),
     at(3, 2, "parked", { ...hindi, itemId: "a", reason: "r" }),
     at(4, 3, "parked", { ...tamil, itemId: "b", reason: "r" }),
   ];
-  assert.equal(subject(two), "2 emails fixed, 2 need you, 0 things went wrong");
+  assert.equal(subject(two), "2 fixes merged, 2 need you, 0 things went wrong");
 });
 
 test("a quiet night says so and leaves out the plug", () => {
@@ -188,7 +189,7 @@ test("HTML in quotes, names and reasons is escaped", () => {
 
 test("a restart says which step was cut, what was kept and whether it ran again", () => {
   assert.deepEqual(plugsFrom(night), [
-    { time: "22 Dec, 08:00 IST", cut: "fix (item i1)", kept: ["judge"], ranAgain: true },
+    { time: "22 Dec, 08:00 IST", cut: "fix", kept: ["judge"], ranAgain: true },
   ]);
   const twice = [
     at(1, 0, "step-start", step("judge")),
@@ -199,19 +200,30 @@ test("a restart says which step was cut, what was kept and whether it ran again"
   assert.deepEqual(
     plugsFrom(twice).map(({ cut, kept, ranAgain }) => [cut, kept, ranAgain]),
     [
-      ["judge (item i1)", [], false],
-      [null, ["prove"], false],
+      ["judge", [], false],
+      ["judge", ["prove"], false],
     ],
   );
-  const { text } = renderReportEmail(inputOf(twice), null, null);
-  assert.match(text, /Step that was cut: no step was running\nSteps that were kept: prove/);
-  assert.match(text, /The cut step ran again: no/);
+  assert.match(renderReportEmail(inputOf(twice), null, null).text, /The cut step ran again: no/);
+});
+
+test("a step that ended in crew-error was not cut, as the recount says", () => {
+  const events = [
+    at(1, 0, "step-start", step("fix")),
+    at(2, 1, "crew-error", { where: "item i1", message: "boom" }),
+    at(3, 2, "run-resume", {}),
+  ];
+  assert.deepEqual(
+    plugsFrom(events).map(({ cut }) => cut),
+    recountRun({ events, skippedLines: [] }, null, 0, []).restarts.map(({ cutStep }) => cutStep),
+  );
+  assert.match(renderReportEmail(inputOf(events), null, null).text, /Step that was cut: no step was running/);
 });
 
 test("the hours are Indian hours, quiet ones included, and repeats count once", () => {
   const events = [...night, at(16, 150, "pair-rendered", hindi), at(17, 151, "pr-merged", { ...hindi, prUrl: "https://example.test/pull/1" })];
   assert.deepEqual(
-    hoursFrom(events).map(({ hour, rendered, merged, restarts }) => [hour, rendered, merged, restarts]),
+    hoursFrom(events).map(({ hour, emails, merged, restarts }) => [hour, emails, merged, restarts]),
     [
       ["22 Dec, 06:00 IST", 2, 0, 0],
       ["22 Dec, 07:00 IST", 0, 0, 0],
@@ -271,7 +283,8 @@ test("report-cli prints the two paths, and exits 2 for a wrong call or a missing
   writeLog();
   const ran = cli(dir);
   assert.equal(ran.status, 0, ran.stderr);
-  assert.equal(ran.stdout, `${join(dir, "report.html")}\n${join(dir, "report.txt")}\n`);
+  const real = realpathSync(dir);
+  assert.equal(ran.stdout, `${join(real, "report.html")}\n${join(real, "report.txt")}\n`);
   for (const args of [[], [dir, dir]]) {
     const wrong = cli(...args);
     assert.equal(wrong.status, 2);
@@ -280,4 +293,124 @@ test("report-cli prints the two paths, and exits 2 for a wrong call or a missing
   const missing = cli(join(dir, "nowhere"));
   assert.equal(missing.status, 2);
   assert.match(missing.stderr, /No night\.jsonl/);
+});
+
+test("report-cli refuses a folder, or a file in it, that leads outside the allowed folders", () => {
+  const linked = mkdtempSync(join(dir, "linked-"));
+  symlinkSync("/etc/hosts", join(linked, "night.jsonl"));
+  for (const folder of ["/etc", linked]) {
+    const refused = cli(folder);
+    assert.equal(refused.status, 2);
+    assert.match(refused.stderr, /is outside the allowed folders/);
+  }
+});
+
+/** Writes a log into its own run folder and returns the email's text. */
+function writtenText(events: LoggedEvent[]): string {
+  const runDir = mkdtempSync(join(dir, "run-"));
+  const lines = events.map(({ line, ...event }) => JSON.stringify(event));
+  writeFileSync(join(runDir, "night.jsonl"), `${lines.join("\n")}\n`);
+  return readFileSync(writeReportEmail(runDir, customers).text, "utf8");
+}
+
+test("the numbers, fixes and problems are those of report.md, up to the last run-end", () => {
+  const events = [
+    ...night,
+    at(16, 98, "run-end", {}),
+    at(17, 99, "crew-error", { where: "reporter", message: "late" }),
+    at(18, 100, "pr-merged", { ...tamil, prUrl: "pr/late" }),
+  ];
+  const text = writtenText(events);
+  const ended = events.slice(0, 16);
+  const markdown = renderReportMarkdown(buildReportData(ended, none), buildReportDetails(ended));
+  const [, numbers = ""] = markdown.split("## Numbers\n\n");
+  for (const line of numbers.split("\n").filter((each) => each.startsWith("- ") && !each.startsWith("- Ledger"))) {
+    assert.ok(text.includes(`\n${line.slice(2)}\n`), line);
+  }
+  assert.match(text, /^1 fix merged, 1 needs you, 1 thing went wrong\n/);
+  assert.doesNotMatch(text, /pr\/late|reporter/);
+});
+
+test("nothing of a hostile customer is shown but the counts line", () => {
+  const hostile = { templateId: "secret", customerId: "hostile-link" };
+  const text = writtenText([
+    at(1, 0, "pair-rendered", hostile),
+    at(2, 1, "finding", { ...hostile, rule: "value-cut" }),
+    at(3, 2, "parked", { ...hostile, reason: "private reason" }),
+    at(4, 3, "fix-result", { ...hostile, ok: false, error: "private error" }),
+    at(5, 4, "pr-merged", { ...hostile, prUrl: "pr/private" }),
+    at(6, 5, "hostile-checked", { passed: 4, heldForReview: 2 }),
+  ]);
+  assert.doesNotMatch(text, /private reason|private error|pr\/private|secret|hostile-link|value-cut/);
+  assert.match(text, /4 hostile checks passed, 2 held for private review/);
+  assert.match(text, /^0 fixes merged, 0 need you, 0 things went wrong\n/);
+});
+
+test("two rules in one email give the plain ending, and rejected-at-input is left out", () => {
+  const sentence = (...rules: string[]) => {
+    const events = [
+      ...rules.map((rule, index) => at(index + 1, index, "finding", { ...hindi, rule })),
+      at(8, 8, "pr-merged", { ...hindi, prUrl: "pr/1" }),
+    ];
+    return inputOf(events).complaints[0]?.sentence ?? "";
+  };
+  assert.match(sentence("empty-slot", "value-cut"), /That is not right\.$/);
+  assert.match(sentence("rejected-at-input", "empty-slot", "empty-slot"), /There is a hole where I should be\.$/);
+});
+
+test("with checked cases the hours count emails checked, and say what counts as one", () => {
+  const checked = { caseId: "welcome", settled: 0, findings: 0 };
+  const events = [
+    at(1, 0, "pair-rendered", hindi),
+    at(2, 1, "case-checked", { ...checked, pairs: 9 }),
+    at(3, 2, "case-checked", { ...checked, pairs: 4 }),
+    at(4, 60, "case-checked", { ...checked, pairs: 9 }),
+  ];
+  assert.deepEqual(hoursFrom(events).map(({ emails }) => emails), [13, 9]);
+  const { text } = renderReportEmail(inputOf(events), null, null);
+  assert.match(text, /Hour \| Emails checked \|/);
+  assert.match(text, /Restarts\n(.*\n){2}One email for one customer counts as one, in all its languages\./);
+});
+
+test("long reasons and errors are cut between characters, without home folders", () => {
+  const long = `at /Users/asha/app/x.ts and /home/ravi/y.ts ${"a".repeat(270)}👨‍👩‍👧 tail`;
+  const events = [
+    at(1, 0, "parked", { ...hindi, reason: long }),
+    at(2, 1, "fix-result", { ...tamil, ok: false, error: long }),
+  ];
+  const input = inputOf(events);
+  const { text } = renderReportEmail(input, null, null);
+  assert.match(text, /welcome \/ hindi: at ~\/app\/x\.ts and ~\/y\.ts a+… \(the rest is in the log\)\n/);
+  assert.match(text, /Failed fix: welcome \/ tamil: at ~\/app.*a… \(the rest is in the log\)\n/);
+  assert.doesNotMatch(text, /asha|ravi|tail|\u200d/);
+  const render = (name: string | null) => renderReportEmail(input, name, null);
+  assert.equal(checkReportEmail(render, customers, quotedTexts(input)).whole, 10);
+});
+
+test("items of one customer with one reason become one entry, in the order of their first item", () => {
+  const refused = (field: string) => `the app's own input rule refuses this customer's real name (field ${field})`;
+  const parked = (line: number, templateId: string, customerId: string, reason: string) =>
+    at(line, line, "parked", { templateId, customerId, itemId: String(line), reason });
+  const events = [
+    parked(1, "owner", "emoji-family", refused("userName")),
+    parked(2, "welcome", "tamil", refused("name")),
+    parked(3, "invite", "emoji-family", refused("inviterName")),
+    parked(4, "invite", "emoji-family", refused("userName")),
+    parked(5, "catalogue", "every customer", "Quotes print literally"),
+  ];
+  const input = inputOf(events);
+  const { subject, text } = renderReportEmail(input, null, null);
+  assert.equal(subject, "0 fixes merged, 5 need you, 0 things went wrong");
+  assert.ok(
+    text.includes(
+      "Needs you\n5 items, in 3 groups.\n" +
+        "2 emails for emoji-family: the app's own input rule refuses this customer's real name. " +
+        "Emails: owner (userName), invite (inviterName, userName)\n" +
+        `welcome / tamil: ${refused("name")}\n` +
+        "Text catalogue, every customer: Quotes print literally\n",
+    ),
+    text,
+  );
+  const render = (name: string | null) => renderReportEmail(input, name, null);
+  assert.equal(checkReportEmail(render, customers, quotedTexts(input)).whole, 10);
 });
