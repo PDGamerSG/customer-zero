@@ -1,7 +1,7 @@
 import type { WorkItem } from "../target.ts";
 import { runBuilderOrJudge, spendOf } from "./agent-step.ts";
 import { saveBefore } from "./before.ts";
-import { addSpend, checkoutItem, pairOf, slotDir } from "./item.ts";
+import { addSpend, checkoutItem, logHandoff, pairOf, slotDir } from "./item.ts";
 import { asData, commonSlots, fillPrompt, findingSlots } from "./prompts.ts";
 import type { CrewDeps, FixResult, JudgeResult, ProveResult, RepairResult, Spend } from "./types.ts";
 
@@ -78,7 +78,7 @@ export async function proveDefect(
     await checkoutItem(deps, item, baseSha);
     const slots = { ...builderSlots(deps, item, judge), problem: asData(problem ?? "none") };
     const prompt = fillPrompt("prove", slots);
-    const result = await runBuilderOrJudge(deps, item, "prove", attempt, "build", prompt);
+    const { result } = await runBuilderOrJudge(deps, item, "prove", attempt, "build", prompt);
     spent.push(spendOf(result));
     problem = await proofProblem(deps, item, baseSha);
     if (problem === null) {
@@ -100,10 +100,11 @@ async function buildAndCommit(
   step: { name: string; attempt: number; prompt: string },
 ): Promise<RepairResult> {
   const { name, attempt, prompt } = step;
-  const result = await runBuilderOrJudge(deps, item, name, attempt, "build", prompt);
+  const { result, traceId } = await runBuilderOrJudge(deps, item, name, attempt, "build", prompt);
   const spend = spendOf(result);
   const message = commitMessage(`fix: ${item.rule} in ${item.caseId}`, spend.sessions);
   const headSha = await deps.git.commitAll(slotDir(deps.target, item.id), message);
+  logHandoff(deps, item, { from: "builder", to: "gatekeeper", reason: `${name} committed`, traceId });
   return { headSha, ...spend, stop: null };
 }
 

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 import type { Ledger } from "../ledger.ts";
-import type { PairData } from "../runlog.ts";
+import type { HandoffData, PairData } from "../runlog.ts";
 import type { WorkItem } from "../target.ts";
 import type { CrewDeps, CrewTarget, Spend } from "./types.ts";
 
@@ -59,6 +59,10 @@ export function isSettledItem(ledger: Ledger, item: WorkItem): boolean {
 /** What every event about an item says. */
 export function pairOf(item: WorkItem): PairData {
   return { templateId: item.caseId, customerId: leadCustomer(item), itemId: item.id };
+}
+
+export function logHandoff(deps: CrewDeps, item: WorkItem, handoff: Omit<HandoffData, keyof PairData>): void {
+  deps.log.event("handoff", { ...pairOf(item), ...handoff });
 }
 
 /** `cost_usd` is left out when unknown, which is not the same as zero. */

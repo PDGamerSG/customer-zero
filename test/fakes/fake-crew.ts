@@ -2,12 +2,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after } from "node:test";
+import { createCrewAgents } from "../../src/crew/omega-agents.ts";
 import type { CrewDeps } from "../../src/crew/types.ts";
 import type { Customer } from "../../src/customers.ts";
 import { openLedger } from "../../src/ledger.ts";
 import { createRunLog, readRunLog } from "../../src/runlog.ts";
 import type { WorkItem } from "../../src/target.ts";
-import type { AgentRequest, AgentResult } from "../../src/tools/agent.ts";
+import type { Agent, AgentRequest, AgentResult } from "../../src/tools/agent.ts";
 import { createFakeGit } from "./fake-git.ts";
 import { createFakeGitHub } from "./fake-github.ts";
 import { FIXED_FILE, renderAll, renderOne, type RenderInput, type World } from "./fake-render.ts";
@@ -85,6 +86,28 @@ export function createFakeCrew() {
   const ledger = openLedger(join(dir, "ledger.sqlite"));
   after(() => ledger.close());
 
+  /** The agent tool behind the Omega agents. A test may replace its `run`. */
+  const agent: Agent = {
+    async run(request) {
+      requests.push(request);
+      const step = basename(request.promptFile).split("-")[0] as Step;
+      const extra = scripts[step](request);
+      return {
+        exitCode: 0,
+        timedOut: false,
+        resultFile: null,
+        sessionId: `s${requests.length}`,
+        costUsd: 0.5,
+        classification: null,
+        quotaExceeded: false,
+        finalText: "",
+        ...extra,
+      };
+    },
+  };
+  const traceFile = join(dir, "state", "omega-trace", "run.json");
+  const traceErrors: unknown[] = [];
+
   const deps: CrewDeps = {
     target: {
       name: "app",
@@ -105,24 +128,7 @@ export function createFakeCrew() {
     limits: { judgeTimeoutSec: 60, buildTimeoutSec: 120, maxRequests: 9, itemCostCapUsd: 5 },
     customers,
     stateDir: join(dir, "state"),
-    agent: {
-      async run(request) {
-        requests.push(request);
-        const step = basename(request.promptFile).split("-")[0] as Step;
-        const extra = scripts[step](request);
-        return {
-          exitCode: 0,
-          timedOut: false,
-          resultFile: null,
-          sessionId: `s${requests.length}`,
-          costUsd: 0.5,
-          classification: null,
-          quotaExceeded: false,
-          finalText: "",
-          ...extra,
-        };
-      },
-    },
+    runAs: createCrewAgents(agent, traceFile, (error) => traceErrors.push(error)),
     git,
     github,
     sonar,
@@ -144,6 +150,9 @@ export function createFakeCrew() {
 
   return {
     deps,
+    agent,
+    traceFile,
+    traceErrors,
     world,
     git,
     github,

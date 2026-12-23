@@ -39,7 +39,8 @@ export type NightOptions = {
   dryRun: boolean;
 };
 
-const CASE_ID = /^[\w-]+$/;
+/** Dots only between other characters, so `..` is not an id. */
+const CASE_ID = /^[a-z0-9][\w-]*(?:\.[\w-]+)*$/i;
 
 function readArgs(argv: string[]) {
   const text = { type: "string" } as const;

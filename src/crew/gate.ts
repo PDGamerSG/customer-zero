@@ -1,6 +1,6 @@
 import type { WorkItem } from "../target.ts";
 import type { GateStatus } from "../tools/sonar.ts";
-import { addSpend, branchOf, checkoutItem, costField, pairOf, slotDir } from "./item.ts";
+import { addSpend, branchOf, checkoutItem, costField, logHandoff, pairOf, slotDir } from "./item.ts";
 import { refreshCard } from "./card.ts";
 import type { GateState } from "./proof-card.ts";
 import type { CrewDeps, GateResult, PublishedItem, Spend, Stop, VerifyResult } from "./types.ts";
@@ -162,6 +162,7 @@ async function watchPullRequest(
     await card("failed");
     const reason = `gate rejected: ${look.detail}`;
     if (progress.rounds >= MAX_GATE_REPAIRS) return parked(progress, "failed", reason);
+    logHandoff(deps, item, { from: "gatekeeper", to: "builder", reason: look.detail });
     if (!(await repairRound(deps, item, results, progress, look.problem))) {
       return parked(progress, "failed", reason);
     }

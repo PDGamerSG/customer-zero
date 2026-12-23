@@ -9,7 +9,7 @@ import {
   type ReportDetails,
 } from "../report.ts";
 import { readRunLog, type RunLog } from "../runlog.ts";
-import type { Agent } from "../tools/agent.ts";
+import type { RunAs } from "./omega-agents.ts";
 import { writePrompt } from "./prompts.ts";
 
 const SUMMARY_TIMEOUT_SEC = 180;
@@ -24,7 +24,7 @@ const PROMPT = [
 ].join("\n");
 
 export type ReporterInput = {
-  agent: Agent;
+  runAs: RunAs;
   log: RunLog;
   ledger: Ledger;
   runsDir: string;
@@ -60,12 +60,12 @@ function withSummary(report: string, lines: string[]): string {
 }
 
 async function askForSummary(input: ReporterInput, report: string): Promise<string[] | null> {
-  const { agent, stateDir, maxRequests, runId } = input;
+  const { runAs, stateDir, maxRequests, runId } = input;
   const cwd = resolve(join(stateDir, "reporter"));
   rmSync(cwd, { recursive: true, force: true });
   mkdirSync(cwd, { recursive: true });
   writeFileSync(join(cwd, "report.md"), report);
-  await agent.run({
+  await runAs("reporter", {
     cwd,
     promptFile: writePrompt(stateDir, "reporter", runId, PROMPT),
     mode: "read-only",

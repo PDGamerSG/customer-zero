@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { bootCrew } from "../../src/crew/boot.ts";
+import { createCrewAgents } from "../../src/crew/omega-agents.ts";
 import type { CrewDeps, CrewLimits, CrewTarget } from "../../src/crew/types.ts";
 import { runWorkItem } from "../../src/crew/work-item-task.ts";
 import type { Customer } from "../../src/customers.ts";
@@ -51,7 +52,11 @@ const deps: CrewDeps = {
   limits: config.limits,
   customers: config.customers,
   stateDir,
-  agent: createAgent({ command: [process.execPath, "test/fixtures/fake-agent.ts"], stateDir }),
+  runAs: createCrewAgents(
+    createAgent({ command: [process.execPath, "test/fixtures/fake-agent.ts"], stateDir }),
+    join(stateDir, "omega-trace", `${config.runId}.json`),
+    (error) => console.error(String(error)),
+  ),
   git: createGit({ repoPath: config.repoPath, remote: "origin", baseBranch: target.baseBranch, links: [] }),
   github: createFakeGitHub(remoteHead),
   sonar,
