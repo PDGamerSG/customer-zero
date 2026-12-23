@@ -1,0 +1,10 @@
+[
+  { "id": "no-name", "kind": "awkward", "name": "", "note": "Signed up with an empty name, so greetings have nothing to show." },
+  { "id": "missing-name", "kind": "awkward", "name": null, "note": "Has no name at all, so sample defaults can leak through." },
+  { "id": "one-name", "kind": "awkward", "name": "Asha", "note": "Goes by a single name, so there is no surname to split off." },
+  { "id": "long-name", "kind": "awkward", "name": "Bartholomew Maximilian Featherstonehaugh-Ramanathan Oyelaran", "note": "A 60-character name that finds truncation and layout limits." },
+  { "id": "hindi", "kind": "awkward", "name": "हरीश कुमार", "note": "Devanagari vowel signs break if text is cut by code unit." },
+  { "id": "tamil", "kind": "awkward", "name": "தமிழ்செல்வி", "note": "Tamil combining marks break if text is cut by code unit." },
+  { "id": "emoji", "kind": "awkward", "name": "Zoë 🚀 O’Brien", "note": "Mixes an accent, a surrogate pair and a curly apostrophe." },
+  { "id": "ordinary", "kind": "awkward", "name": "Maria Garcia", "note": "The control: its output must never change after a fix." }
+]
