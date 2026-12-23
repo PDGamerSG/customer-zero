@@ -130,7 +130,7 @@ function gateBeforeMerge(events: LoggedEvent[]): Check {
 }
 
 /** The log as it was when the report was written: up to the last run-end, or all of it. */
-function atRunEnd(contents: RunLogContents): RunLogContents {
+export function atRunEnd(contents: RunLogContents): RunLogContents {
   const end = contents.events.findLast(({ kind }) => kind === "run-end");
   if (!end) return contents;
   return {
@@ -140,7 +140,7 @@ function atRunEnd(contents: RunLogContents): RunLogContents {
 }
 
 /** Without the events of hostile customers, so that nothing built from these can name one. */
-function publicEvents(events: LoggedEvent[], hostileIds: ReadonlySet<string>): LoggedEvent[] {
+export function publicEvents(events: LoggedEvent[], hostileIds: ReadonlySet<string>): LoggedEvent[] {
   return events.filter(({ data }) => {
     const { customerId } = data as { customerId?: unknown };
     if (typeof customerId !== "string") return true;
@@ -156,12 +156,18 @@ function isContent(line: string): boolean {
   return line.trim() !== "" && !line.startsWith(LEDGER_LINE);
 }
 
-/** The lines of the report that the log alone can give, without the blank ones. */
-function claimsOf(ended: RunLogContents, hostileIds: ReadonlySet<string>): string[] {
+/** What the report holds, as far as the log alone can give it. `ended` comes from atRunEnd. */
+export function reportFrom(ended: RunLogContents, hostileIds: ReadonlySet<string>) {
   const events = publicEvents(ended.events, hostileIds);
   // Time names no customer, so the working time counts every event, as the report did.
   const data = { ...buildReportData(events, NO_LEDGER), workingMs: workingTimeOf(ended.events) };
   const details = buildReportDetails(events, ended.skippedLines);
+  return { events, data, details };
+}
+
+/** The lines of the report that the log alone can give, without the blank ones. */
+function claimsOf(ended: RunLogContents, hostileIds: ReadonlySet<string>): string[] {
+  const { data, details } = reportFrom(ended, hostileIds);
   return renderReportMarkdown(data, details).split("\n").filter((line) => isContent(line));
 }
 
@@ -238,7 +244,7 @@ function restartOf(events: LoggedEvent[], index: number, resume: LoggedEvent): R
   };
 }
 
-function restartsOf(events: LoggedEvent[]): Restart[] {
+export function restartsOf(events: LoggedEvent[]): Restart[] {
   return events.flatMap((event, index) =>
     event.kind === "run-resume" ? [restartOf(events, index, event)] : [],
   );

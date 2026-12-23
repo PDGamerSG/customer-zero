@@ -12,7 +12,8 @@
     "coverage": "c8 --reporter=lcov --reporter=text node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "night": "node src/supervise.ts",
-    "recount": "node src/recount-cli.ts"
+    "recount": "node src/recount-cli.ts",
+    "report": "node src/report-cli.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
