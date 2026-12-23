@@ -2,6 +2,7 @@
 // so no component can show them.
 import { parseNight, type Night, type NightItem } from "../lib/night-log.ts";
 import { parseLog } from "../lib/night-parse.ts";
+import { VERDICTS } from "../../../src/crew/types.ts";
 import type { LoggedEvent } from "../../../src/runlog.ts";
 import { idleStretches, type Stretch } from "./axis.ts";
 import { parsePlugPulls, restartViews, type RestartView } from "./restarts.ts";
@@ -17,6 +18,8 @@ export type NeedView = {
   reason: string;
   names: string[];
   isPrivate: boolean;
+  /** Texts in the app's own catalogue, which are no emails. */
+  inApp: boolean;
 };
 
 export type Problem = {
@@ -57,6 +60,14 @@ function toView(item: NightItem): ItemView {
   return { ...item, ...hidden, ...named, events, isPrivate: true };
 }
 
+const VERDICT_CODE = new RegExp(`^(?:${VERDICTS.join("|")}):\\s*`);
+
+/** A reason as a sentence, without the verdict code the crew puts before it. */
+function shownReason(reason: string): string {
+  const text = reason.replace(VERDICT_CODE, "");
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : NOT_RECORDED;
+}
+
 function needsOf({ needsYou }: Night): NeedView[] {
   return needsYou.map(({ count, customerId, reason, templates }, index) => {
     const isPrivate = isHostile(customerId);
@@ -64,9 +75,10 @@ function needsOf({ needsYou }: Night): NeedView[] {
       key: String(index),
       count,
       customer: plainName(textOf(customerId)),
-      reason: isPrivate ? PRIVATE_TEXT : textOf(reason) || NOT_RECORDED,
+      reason: isPrivate ? PRIVATE_TEXT : shownReason(textOf(reason)),
       names: templates.map((id) => templateName(textOf(id))).filter(Boolean),
       isPrivate,
+      inApp: templates.length > 0 && templates.every((id) => id === "catalogue"),
     };
   });
 }

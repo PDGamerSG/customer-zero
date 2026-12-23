@@ -102,7 +102,7 @@ test("no text of a hostile item is left in the story's views", () => {
   const story = readStory(LOG);
   assert.equal(story.items[1]?.isPrivate, true);
   assert.doesNotMatch(JSON.stringify([story.items, story.wrong, story.restarts]), /secret/);
-  assert.equal(story.needs[0]?.reason, "test reason");
+  assert.equal(story.needs[0]?.reason, "Test reason");
   assert.doesNotMatch(JSON.stringify(story.needs), /secret/);
 });
 

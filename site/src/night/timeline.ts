@@ -31,7 +31,16 @@ export const MARK_WORDS: Record<MarkShape, string> = {
 
 export type Mark = { shape: MarkShape; x: number; line: number; ts: string };
 export type MarkGroup = { x: number; line: number; words: string[] };
-export type Lane = { item: ItemView; from: number; to: number; fromTs: string; toTs: string; marks: Mark[] };
+export type Lane = {
+  item: ItemView;
+  /** False when the item only has a ruling. */
+  tried: boolean;
+  from: number;
+  to: number;
+  fromTs: string;
+  toTs: string;
+  marks: Mark[];
+};
 export type Cut = { x: number; line: number; ts: string; label: string };
 export type Timeline = { lanes: Lane[]; hours: HourMark[]; gaps: Band[]; cuts: Cut[] };
 
@@ -78,6 +87,16 @@ const SCAN_KINDS: ReadonlySet<string> = new Set([
   "step-skipped-already-done",
 ]);
 
+export const JUDGED_ONLY = "Judged, no fix tried";
+
+const FIX_KINDS: ReadonlySet<string> = new Set([
+  "fix-start",
+  "fix-result",
+  "pr-opened",
+  "gate-result",
+  "pr-merged",
+]);
+
 /** A hidden item's test step has no name to read, so it gets no test mark. */
 function marksOf(events: NightEvent[], scale: Scale): Mark[] {
   return events.flatMap((event) => {
@@ -96,7 +115,9 @@ function laneOf(item: ItemView, scale: Scale): Lane {
   const fromTs = iso(startOf(item.events));
   const toTs = iso(times.length > 0 ? Math.max(...times) : Number.NaN);
   const from = scale(fromTs);
-  return { item, fromTs, toTs, from, to: Math.max(from, scale(toTs)), marks: marksOf(item.events, scale) };
+  const tried = item.events.some(({ kind }) => FIX_KINDS.has(kind));
+  const to = Math.max(from, scale(toTs));
+  return { item, tried, fromTs, toTs, from, to, marks: marksOf(item.events, scale) };
 }
 
 export function buildTimeline({ night, items, restarts, idle }: Story): Timeline {
@@ -104,8 +125,8 @@ export function buildTimeline({ night, items, restarts, idle }: Story): Timeline
   const to = from + night.spanMs;
   const scale = scaleOf(from, to, idle);
   return {
-    // The items come in the order their work began.
-    lanes: items.map((item) => laneOf(item, scale)),
+    // The items come in the order their work began. The sort keeps it, tried items first.
+    lanes: items.map((item) => laneOf(item, scale)).sort((a, b) => Number(b.tried) - Number(a.tried)),
     hours: hourMarks(from, to, idle),
     gaps: bandsOf(idle, scale),
     cuts: restarts.map(({ line, ts, label }) => ({ x: scale(ts), line, ts, label })),
@@ -115,14 +136,22 @@ export function buildTimeline({ night, items, restarts, idle }: Story): Timeline
 export type ListRow =
   | { type: "lane"; ts: string; lane: Lane }
   | { type: "cut"; ts: string; cut: Cut }
-  | { type: "gap"; ts: string; gap: Band };
+  | { type: "gap"; ts: string; gap: Band }
+  | { type: "judged" };
 
-/** The narrow screen's list: items, restarts and squeezed stretches in time order. */
+const laneRow = (lane: Lane) => ({ type: "lane" as const, ts: lane.fromTs, lane });
+
+/**
+ * The narrow screen's list: tried items, restarts and squeezed stretches in time order,
+ * then the items that only have a ruling.
+ */
 export function listRows({ lanes, cuts, gaps }: Timeline): ListRow[] {
-  const rows: ListRow[] = [
-    ...lanes.map((lane) => ({ type: "lane" as const, ts: lane.fromTs, lane })),
+  const rows = [
+    ...lanes.filter(({ tried }) => tried).map(laneRow),
     ...cuts.map((cut) => ({ type: "cut" as const, ts: cut.ts, cut })),
     ...gaps.map((gap) => ({ type: "gap" as const, ts: gap.ts, gap })),
   ];
-  return rows.sort((a, b) => (Date.parse(a.ts) || 0) - (Date.parse(b.ts) || 0));
+  rows.sort((a, b) => (Date.parse(a.ts) || 0) - (Date.parse(b.ts) || 0));
+  const judged = lanes.filter(({ tried }) => !tried).map(laneRow);
+  return judged.length > 0 ? [...rows, { type: "judged" }, ...judged] : rows;
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { emailName } from "../../site/src/home/labels.ts";
-import { fixFor, loadCrewNight } from "../../site/src/home/night-fixes.ts";
+import { fixFor, loadCrewNight, refusedFix } from "../../site/src/home/night-fixes.ts";
 import { layoutWall } from "../../site/src/home/wall-layout.ts";
 import type { Fetcher } from "../../site/src/night/load.ts";
 
@@ -40,7 +40,7 @@ const PR = "https://github.com/example/app/pull/";
 function merged(seq: number, itemId: string, templateId: string, customerId = "no-name"): string[] {
   const pair = { itemId, templateId, customerId };
   return [
-    line(seq, "fix-result", { ...pair, ok: true, after: `after ${itemId}` }),
+    line(seq, "fix-result", { ...pair, ok: true, before: `before ${itemId}`, after: `after ${itemId}` }),
     line(seq + 1, "pr-merged", { ...pair, prUrl: `${PR}${itemId}` }),
   ];
 }
@@ -80,10 +80,33 @@ test("reads the last run that is not a trial and matches fixes by kind of email"
   assert.equal(night.merged, 3);
   assert.equal(night.left, 2);
   assert.equal(night.href, "./night.html?run=real");
-  assert.deepEqual(fixFor(night.items, "invite.first-send"), { after: "after b", prUrl: `${PR}b` });
-  assert.deepEqual(fixFor(night.items, "invite.another"), { after: "after a", prUrl: `${PR}a` });
+  const fixOf = (id: string) => ({ before: `before ${id}`, after: `after ${id}`, prUrl: `${PR}${id}` });
+  assert.deepEqual(fixFor(night.items, "invite.first-send"), fixOf("b"));
+  assert.deepEqual(fixFor(night.items, "invite.another"), fixOf("a"));
+  const oneSided = night.items.flatMap((item) => [
+    { ...item, before: null },
+    { ...item, after: null },
+  ]);
+  assert.equal(fixFor(oneSided, "invite.first-send"), null);
   assert.equal(fixFor(night.items, "secret.case"), null);
   assert.equal(fixFor(night.items, "other.case"), null);
+});
+
+test("knows a refused fix only while its item is parked and the last try failed", async () => {
+  const pair = { itemId: "r", templateId: "rejected.recipient", customerId: "no-name" };
+  const tried = (seq: number, ok: boolean) => line(seq, "fix-result", { ...pair, ok });
+  const park = line(9, "parked", { ...pair, reason: "refused" });
+  const refused = async (...events: string[]) => {
+    const night = await loadCrewNight(
+      served({ "./data/runs.json": runs({ id: "real" }), "data/real.jsonl": events.join("\n") }),
+    );
+    assert.ok(night);
+    return refusedFix(night.items, "rejected.recipient");
+  };
+  assert.equal(await refused(tried(1, false), park), true);
+  assert.equal(await refused(tried(1, false)), false);
+  assert.equal(await refused(tried(1, false), tried(2, true), park), false);
+  assert.equal(await refused(line(1, "verdict", pair), park), false);
 });
 
 test("says nothing when there is no run to read", async () => {

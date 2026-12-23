@@ -1,8 +1,9 @@
 import type { RenderCheck } from "../lib/render-check.ts";
 import { CrewAfter, CrewSummary } from "./CrewResult.tsx";
 import { getsRows } from "./gets-rows.ts";
+import { REJECTION } from "./emails.ts";
 import { MarkedText } from "./MarkedText.tsx";
-import { fixFor } from "./night-fixes.ts";
+import { fixFor, refusedFix } from "./night-fixes.ts";
 import { useCrewNight } from "./useCrewNight.ts";
 import "./Gets.css";
 
@@ -20,6 +21,11 @@ export function Gets({ data }: { data: RenderCheck }) {
             </p>
             <p className="gets-text">{row.text}</p>
             {fix && <CrewAfter fix={fix} />}
+            {row.caseId === REJECTION && night && refusedFix(night.items, row.caseId) && (
+              <p className="gets-text">
+                The crew tried to fix this one. Its own check refused the fix, so it waits for a person.
+              </p>
+            )}
           </div>
         );
       })}

@@ -35,6 +35,11 @@ export function emailCount(count: number): string {
   return count === 1 ? "1 email" : `${count} emails`;
 }
 
+export function needCount(count: number, inApp: boolean): string {
+  if (!inApp) return emailCount(count);
+  return count === 1 ? "1 text in the app" : `${count} texts in the app`;
+}
+
 const LONG_TEXT = 220;
 
 /** The start of a long text, ending at a word, or null when the text is short enough. */

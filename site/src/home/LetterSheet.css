@@ -15,8 +15,8 @@
   line-height: 1.15;
 }
 
-/* The greeting. */
-.lettersheet-title + p {
+/* The broken line, or the greeting. */
+.lettersheet-key {
   font-size: var(--step-1);
   line-height: 1.3;
 }

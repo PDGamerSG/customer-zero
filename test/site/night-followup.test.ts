@@ -8,8 +8,8 @@ import { parseNight } from "../../site/src/lib/night-log.ts";
 import { bandsOf, scaleOf } from "../../site/src/night/axis.ts";
 import { groupByRole, handoffSentence } from "../../site/src/night/roles.ts";
 import { readStory } from "../../site/src/night/story.ts";
-import { buildTimeline, groupMarks } from "../../site/src/night/timeline.ts";
-import { emailCount, headOf, shortLength } from "../../site/src/night/words.ts";
+import { buildTimeline, groupMarks, listRows } from "../../site/src/night/timeline.ts";
+import { emailCount, headOf, needCount, shortLength } from "../../site/src/night/words.ts";
 
 function at(minutes: number): string {
   return new Date(Date.UTC(2026, 0, 1, 17, 30, 0) + minutes * 60_000).toISOString();
@@ -60,6 +60,34 @@ test("items are ordered by when their work began, and a lane does not start at t
   );
   assert.deepEqual(story.items.map(({ id }) => id), ["item-b", "item-a"]);
   assert.equal(buildTimeline(story).lanes[1]?.fromTs, at(2));
+});
+
+test("a reason loses its verdict code, and catalogue texts are not called emails", () => {
+  const story = readStory(
+    log(
+      line(0, "parked", { ...pair, itemId: "a", reason: "needs-person: check the date" }),
+      line(1, "parked", { templateId: "catalogue", customerId: "one-name", itemId: "b", reason: "note: x" }),
+    ),
+  );
+  assert.deepEqual(
+    story.needs.map(({ reason, inApp }) => [reason, inApp]),
+    [["Check the date", false], ["Note: x", true]],
+  );
+  assert.equal(needCount(1, true), "1 text in the app");
+  assert.equal(needCount(2, true), "2 texts in the app");
+  assert.equal(needCount(1, false), "1 email");
+});
+
+test("items with a fix come first, and items with only a ruling follow under a line", () => {
+  const other = { ...pair, itemId: "item-b" };
+  const timeline = buildTimeline(
+    readStory(log(line(0, "verdict", item), line(1, "verdict", other), line(2, "fix-start", other))),
+  );
+  assert.deepEqual(
+    timeline.lanes.map(({ item: { id }, tried }) => [id, tried]),
+    [["item-b", true], ["item-a", false]],
+  );
+  assert.deepEqual(listRows(timeline).map(({ type }) => type), ["lane", "judged", "lane"]);
 });
 
 test("crew errors are listed by line, and a hostile check gives one line of counts", () => {

@@ -73,6 +73,10 @@
   position: relative;
 }
 
+.NightLine-judged {
+  padding-block: var(--space-3) var(--space-2);
+}
+
 .NightLine-lanes {
   position: relative;
   padding: 0;

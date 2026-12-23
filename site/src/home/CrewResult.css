@@ -2,6 +2,7 @@
   margin-top: var(--space-4);
 }
 
+.crewresult-before,
 .crewresult-after {
   font-size: var(--step-3);
   font-stretch: var(--display-stretch);

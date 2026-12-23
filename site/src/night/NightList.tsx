@@ -2,10 +2,11 @@
 import { formatClock } from "../lib/format.ts";
 import { ItemName } from "./ItemName.tsx";
 import type { LineProps } from "./NightLine.tsx";
-import { listRows, type ListRow } from "./timeline.ts";
+import { JUDGED_ONLY, listRows, type ListRow } from "./timeline.ts";
 import "./NightList.css";
 
 function Row({ row, choose }: { row: ListRow; choose: LineProps["choose"] }) {
+  if (row.type === "judged") return <li>{JUDGED_ONLY}</li>;
   if (row.type === "gap") {
     return (
       <li className="NightList-gap">
@@ -38,6 +39,7 @@ function Row({ row, choose }: { row: ListRow; choose: LineProps["choose"] }) {
 
 const keyOf = (row: ListRow): string => {
   if (row.type === "lane") return `lane ${row.lane.item.id}`;
+  if (row.type === "judged") return "judged";
   return row.type === "cut" ? `cut ${row.cut.line}` : `gap ${row.ts}`;
 };
 

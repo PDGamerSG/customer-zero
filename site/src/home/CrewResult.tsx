@@ -5,6 +5,8 @@ import "./CrewResult.css";
 export function CrewAfter({ fix }: { fix: CrewFix }) {
   return (
     <div className="crewresult">
+      <p>The crew found:</p>
+      <p className="crewresult-before">{fix.before}</p>
       <p>After the crew&apos;s fix:</p>
       <p className="crewresult-after">{fix.after}</p>
       <a className="home-link" href={fix.prUrl}>

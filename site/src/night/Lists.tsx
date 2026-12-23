@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ItemName } from "./ItemName.tsx";
 import { LongText } from "./LongText.tsx";
 import type { ItemView, NeedView, Problem } from "./story.ts";
-import { emailCount, NOT_RECORDED, PRIVATE_TEXT } from "./words.ts";
+import { needCount, NOT_RECORDED, PRIVATE_TEXT } from "./words.ts";
 
 function List({ rows }: { rows: { key: string | number; body: ReactNode }[] }) {
   if (rows.length === 0) return <p>None.</p>;
@@ -16,12 +16,12 @@ function List({ rows }: { rows: { key: string | number; body: ReactNode }[] }) {
 }
 
 export function NeedsYou({ needs }: { needs: NeedView[] }) {
-  const rows = needs.map(({ key, count, customer, reason, names, isPrivate }) => ({
+  const rows = needs.map(({ key, count, customer, reason, names, isPrivate, inApp }) => ({
     key,
     body: (
       <>
         <LongText text={reason} />
-        <p>{emailCount(count)}</p>
+        <p>{needCount(count, inApp)}</p>
         {!isPrivate && (
           <p>
             <span className="Sections-name">{names.join("; ")}</span>

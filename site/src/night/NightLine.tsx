@@ -1,10 +1,11 @@
 // The night on a time axis: one lane for each work item.
+import { Fragment } from "react";
 import type { Band } from "./axis.ts";
 import { LaneRow } from "./LaneRow.tsx";
 import { Legend } from "./Marks.tsx";
 import { Backdrop, Cuts } from "./Overlay.tsx";
 import type { Choice } from "./Run.tsx";
-import type { Timeline } from "./timeline.ts";
+import { JUDGED_ONLY, type Timeline } from "./timeline.ts";
 import "./NightLine.css";
 
 /** More lanes than this scroll inside the block. */
@@ -68,6 +69,7 @@ function BandNames({ gaps }: { gaps: Band[] }) {
 
 export function NightLine({ timeline, choose }: LineProps) {
   const tall = timeline.lanes.length > MAX_LANES_IN_VIEW;
+  const firstJudged = timeline.lanes.find(({ tried }) => !tried);
   return (
     <section className="NightLine-section" aria-label="The night line">
       <div className={tall ? "NightLine NightLine-tall" : "NightLine"}>
@@ -76,11 +78,10 @@ export function NightLine({ timeline, choose }: LineProps) {
           <Backdrop timeline={timeline} />
           <ul className="NightLine-lanes">
             {timeline.lanes.map((lane) => (
-              <LaneRow
-                key={lane.item.id}
-                lane={lane}
-                open={() => choose({ type: "item", id: lane.item.id })}
-              />
+              <Fragment key={lane.item.id}>
+                {lane === firstJudged && <li className="NightLine-judged">{JUDGED_ONLY}</li>}
+                <LaneRow lane={lane} open={() => choose({ type: "item", id: lane.item.id })} />
+              </Fragment>
             ))}
           </ul>
           <Cuts timeline={timeline} />
