@@ -1,5 +1,6 @@
 // The night line on a narrow screen: a list in time order.
 import { formatClock } from "../lib/format.ts";
+import { ItemName } from "./ItemName.tsx";
 import type { LineProps } from "./NightLine.tsx";
 import { listRows, type ListRow } from "./timeline.ts";
 import "./NightList.css";
@@ -26,7 +27,7 @@ function Row({ row, choose }: { row: ListRow; choose: LineProps["choose"] }) {
   return (
     <li>
       <button type="button" className="NightList-item" onClick={() => choose({ type: "item", id: item.id })}>
-        <span>{item.name}</span>
+        <ItemName name={item.name} customer={item.customer} />
         <span className="NightList-times">
           {formatClock(fromTs)} to {formatClock(toTs)}
         </span>

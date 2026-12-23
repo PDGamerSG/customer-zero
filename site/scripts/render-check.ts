@@ -3,47 +3,25 @@ import type { Customer } from "../../src/customers.ts";
 import { cutAtGrapheme } from "../../src/echo/graphemes.ts";
 import { visibleLines, visibleText } from "../../src/echo/visible-text.ts";
 import { groupFindings, inspect, type TargetFinding, type TargetLine } from "../../src/target.ts";
+import { cleanText } from "../src/lib/clean-text.ts";
 import type { CheckedEmail, RenderCheck } from "../src/lib/render-check.ts";
 
 const MAX_LINES = 8;
 const MAX_LINE = 220;
-/** Soft hyphen, grapheme joiner, zero width space, direction marks, word joiner and BOM. */
-const FILLER = /[\u00ad\u034f\u200b\u200e\u200f\u2060\ufeff]/g;
-const JOINERS = /([\u200c\u200d]+)/;
-
 export type Conversion = { check: RenderCheck; leftOut: number };
-
-/** A joiner spells something only when it stands alone between two characters. */
-function dropStrayJoiners(text: string): string {
-  // With a capturing split, the odd parts are the runs of joiners.
-  const parts = text.split(JOINERS);
-  return parts
-    .map((part, index) => {
-      if (index % 2 === 0) return part;
-      const before = parts[index - 1]?.at(-1) ?? "";
-      const after = parts[index + 1]?.charAt(0) ?? "";
-      return part.length === 1 && before.trim() !== "" && after.trim() !== "" ? part : "";
-    })
-    .join("");
-}
-
-/** Text as a reader sees it. A space left where a value should be stays. */
-function cleanLine(text: string): string {
-  return dropStrayJoiners(text.replace(FILLER, "")).replace(/\s+/g, " ").trim();
-}
 
 function titleOf(html: string): string {
   const open = /<title(?:\s[^<>]*)?>/i.exec(html);
   if (!open) return "";
   const from = open.index + open[0].length;
   const to = html.indexOf("<", from);
-  return cleanLine(visibleText(html.slice(from, to === -1 ? html.length : to)));
+  return cleanText(visibleText(html.slice(from, to === -1 ? html.length : to)));
 }
 
 function bodyOf(line: TargetLine): { title: string; lines: string[] } {
   if ("error" in line) return { title: "", lines: [] };
   const title = titleOf(line.output.html);
-  const shown = visibleLines(line.output.html).map(cleanLine);
+  const shown = visibleLines(line.output.html).map(cleanText);
   // The title has its own field, so it does not take one of the lines.
   if (title !== "" && shown[0] === title) shown.shift();
   const lines = shown
@@ -96,7 +74,7 @@ export function toRenderCheck(all: TargetLine[], known: Customer[]): Conversion 
       findings: found.map(({ rule, where, evidence }) => ({
         rule,
         where,
-        evidence: cleanLine(evidence),
+        evidence: cleanText(evidence),
       })),
     };
   });

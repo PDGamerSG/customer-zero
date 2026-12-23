@@ -7,19 +7,48 @@ export const NO_END_TEXT = "This run has no end line. It may still be going, or 
 export const NOT_A_LOG_TEXT = "This file is not a run log. Choose a night.jsonl from a runs folder.";
 export const NOT_RECORDED = "not recorded";
 
-/** "document-invite.first-send" reads "Document invite first send". */
+/** "no-name" reads "No name". */
 export function plainName(id: string): string {
-  const words = id.split(/[-_.\s]+/).filter(Boolean).join(" ");
+  const words = id
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((word) => (word.toLowerCase() === "2fa" ? "2FA" : word))
+    .join(" ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export function itemName(templateId: string, customerId: string): string {
-  return `${plainName(templateId)}, ${plainName(customerId).toLowerCase()}`;
+/** "document-invite.first-send" reads "Document invite, first send". */
+export function templateName(id: string): string {
+  const [template = "", ...cases] = id.split(".").filter(Boolean);
+  const rest = cases.map((part) => plainName(part)).join(" ");
+  const name = plainName(template);
+  return rest ? `${name}, ${rest.charAt(0).toLowerCase()}${rest.slice(1)}` : name;
 }
 
-export function resultSentence(merged: number, parked: number): string {
+/** `left` is the number of groups of parked emails, by customer and reason. */
+export function resultSentence(merged: number, left: number): string {
   const fixes = `${merged === 0 ? "No" : merged} ${merged === 1 ? "fix" : "fixes"} merged`;
-  return `${fixes}, ${parked === 0 ? "none" : parked} left for you.`;
+  return `${fixes}, ${left === 0 ? "none" : left} left for you.`;
+}
+
+export function emailCount(count: number): string {
+  return count === 1 ? "1 email" : `${count} emails`;
+}
+
+const LONG_TEXT = 220;
+
+/** The start of a long text, ending at a word, or null when the text is short enough. */
+export function headOf(text: string): string | null {
+  if (text.length <= LONG_TEXT) return null;
+  const space = text.lastIndexOf(" ", LONG_TEXT);
+  return text.slice(0, space > 0 ? space : LONG_TEXT);
+}
+
+/** Hours and minutes, without seconds. */
+export function shortLength(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  const hours = Math.floor(minutes / 60);
+  return hours === 0 ? `${minutes}m` : `${hours}h ${minutes % 60}m`;
 }
 
 export function cutLinesNote(count: number): string {

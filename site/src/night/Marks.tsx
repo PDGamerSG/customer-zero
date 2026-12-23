@@ -37,7 +37,7 @@ export function Legend() {
       ))}
       <li>A bar is the time spent on one item.</li>
       <li>A vertical cut is a restart.</li>
-      <li>Hatching is more than five quiet minutes.</li>
+      <li>Hatched bands are squeezed.</li>
       <li>Times are in IST.</li>
     </ul>
   );

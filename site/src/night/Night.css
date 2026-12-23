@@ -12,9 +12,22 @@ body {
   flex-direction: column;
   gap: var(--space-5);
   min-height: 100vh;
-  max-width: 90rem;
+  max-width: calc(90rem + 2 * var(--space-5));
   margin-inline: auto;
   padding: var(--space-4) var(--space-3);
+}
+
+@media (min-width: 62rem) {
+  .Night {
+    padding-inline: var(--space-5);
+  }
+}
+
+/* Text keeps to a narrower column than the night line. */
+.Night-empty,
+.Night-error {
+  width: 100%;
+  margin-inline: auto;
 }
 
 .Night main {
@@ -39,10 +52,15 @@ body {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-4);
+  max-width: 76rem;
+}
+
+.Night-empty > * {
   max-width: 45rem;
 }
 
 .Night-error {
+  max-width: 76rem;
   padding: var(--space-3);
   border: 2px solid var(--tint);
 }

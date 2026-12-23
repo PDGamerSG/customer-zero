@@ -83,13 +83,14 @@ test("a repeated merge counts once", () => {
 
 test("a parked item that is later merged is merged, and the reverse is parked", () => {
   const parked = fixtureLine(1, "parked", { ...pair, reason: "test reason" });
+  const judged = fixtureLine(0, "verdict", pair);
   const merged = fixtureLine(2, "pr-merged", { ...pair, prUrl: PR });
-  const night = parseNight(fixtureLog(parked, merged));
+  const night = parseNight(fixtureLog(judged, parked, merged));
   assert.equal(night.items[0]?.outcome, "merged");
   assert.equal(night.totals.parked, 0);
-  const again = parseNight(fixtureLog(merged, parked));
+  const again = parseNight(fixtureLog(judged, merged, parked));
   assert.equal(again.items[0]?.outcome, "parked");
-  assert.equal(again.items[0]?.events[1]?.detail, "test reason");
+  assert.equal(again.items[0]?.events[2]?.detail, "test reason");
 });
 
 test("a skipped gate is not a rejection, and a failed fix fails the item", () => {

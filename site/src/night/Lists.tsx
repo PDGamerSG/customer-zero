@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
-import { parkedReason, type ItemView, type Problem } from "./story.ts";
-import { NOT_RECORDED, PRIVATE_TEXT } from "./words.ts";
+import { ItemName } from "./ItemName.tsx";
+import { LongText } from "./LongText.tsx";
+import type { ItemView, NeedView, Problem } from "./story.ts";
+import { emailCount, NOT_RECORDED, PRIVATE_TEXT } from "./words.ts";
 
 function List({ rows }: { rows: { key: string | number; body: ReactNode }[] }) {
   if (rows.length === 0) return <p>None.</p>;
@@ -13,14 +15,19 @@ function List({ rows }: { rows: { key: string | number; body: ReactNode }[] }) {
   );
 }
 
-export function NeedsYou({ items }: { items: ItemView[] }) {
-  const parked = items.filter(({ outcome }) => outcome === "parked");
-  const rows = parked.map((item) => ({
-    key: item.id,
+export function NeedsYou({ needs }: { needs: NeedView[] }) {
+  const rows = needs.map(({ key, count, customer, reason, names, isPrivate }) => ({
+    key,
     body: (
       <>
-        <p className="Sections-name">{item.name}</p>
-        <p>{item.isPrivate ? PRIVATE_TEXT : (parkedReason(item) ?? NOT_RECORDED)}</p>
+        <LongText text={reason} />
+        <p>{emailCount(count)}</p>
+        {!isPrivate && (
+          <p>
+            <span className="Sections-name">{names.join("; ")}</span>
+            <span className="Sections-customer">{customer}</span>
+          </p>
+        )}
       </>
     ),
   }));
@@ -28,12 +35,14 @@ export function NeedsYou({ items }: { items: ItemView[] }) {
 }
 
 export function Wrong({ problems }: { problems: Problem[] }) {
-  const rows = problems.map(({ line, what, name, detail }) => ({
+  const rows = problems.map(({ line, what, name, customer, detail }) => ({
     key: line,
     body: (
       <>
-        <p className="Sections-name">{name ? `${what}: ${name}` : what}</p>
-        {detail && <p>{detail}</p>}
+        <p className="Sections-name">
+          <ItemName name={name ? `${what}: ${name}` : what} customer={customer} />
+        </p>
+        {detail && <LongText text={detail} />}
         <p className="Sections-line">Line {line}</p>
       </>
     ),
@@ -58,7 +67,9 @@ export function Fixed({ items }: { items: ItemView[] }) {
     key: item.id,
     body: (
       <>
-        <p className="Sections-name">{item.name}</p>
+        <p className="Sections-name">
+          <ItemName name={item.name} customer={item.customer} />
+        </p>
         <FixedItem item={item} />
       </>
     ),

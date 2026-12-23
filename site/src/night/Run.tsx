@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ItemDetail } from "./ItemDetail.tsx";
+import { ItemName } from "./ItemName.tsx";
 import { NightLine } from "./NightLine.tsx";
 import { NightList } from "./NightList.tsx";
 import { Panel } from "./Panel.tsx";
@@ -13,12 +14,13 @@ import "./Run.css";
 
 export type Choice = { type: "item"; id: string } | { type: "restart"; line: number };
 
-function Result({ story: { night } }: { story: Story }) {
+function Result({ story: { night, needs } }: { story: Story }) {
   const cut = night.skippedLines.length;
   return (
     <section className="Run-result">
-      <h1>{resultSentence(night.totals.fixesMerged, night.totals.parked)}</h1>
+      <h1>{resultSentence(night.totals.fixesMerged, needs.length)}</h1>
       <p>{timingLine(night)}</p>
+      {night.hostileLine && <p>{night.hostileLine}</p>}
       {!night.endedAt && <p>{NO_END_TEXT}</p>}
       {cut > 0 && <p>{cutLinesNote(cut)}</p>}
     </section>
@@ -31,8 +33,9 @@ function Detail({ story, choice, open, close }: DetailProps) {
   const item = choice?.type === "item" ? story.items.find(({ id }) => id === choice.id) : undefined;
   const restart =
     choice?.type === "restart" ? story.restarts.find(({ line }) => line === choice.line) : undefined;
+  const title = item ? <ItemName name={item.name} customer={item.customer} /> : restart?.label;
   return (
-    <Panel open={open} title={item?.name ?? restart?.label ?? ""} close={close}>
+    <Panel open={open} title={title} close={close}>
       {item && <ItemDetail item={item} />}
       {restart && <RestartDetail restart={restart} />}
     </Panel>

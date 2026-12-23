@@ -1,6 +1,8 @@
 import { formatClock, formatMoney } from "../lib/format.ts";
-import type { NightVerdict } from "../lib/night-log.ts";
+import type { NightEvent, NightVerdict } from "../lib/night-log.ts";
 import { Envelope } from "./Envelope.tsx";
+import { LongText } from "./LongText.tsx";
+import { groupByRole, handoffSentence } from "./roles.ts";
 import type { ItemView } from "./story.ts";
 import { NOT_RECORDED, plainName, PRIVATE_TEXT } from "./words.ts";
 import "./ItemDetail.css";
@@ -15,7 +17,7 @@ function Ruling({ verdict }: { verdict: NightVerdict | null }) {
       <p>
         {file}, {line}
       </p>
-      <p>{verdict.reason || NOT_RECORDED}</p>
+      <LongText text={verdict.reason || NOT_RECORDED} />
     </>
   );
 }
@@ -37,24 +39,48 @@ function Texts({ item }: { item: ItemView }) {
   );
 }
 
+function Event({ event }: { event: NightEvent }) {
+  const { handoff } = event;
+  const what = handoff ? handoffSentence(handoff) : event.label;
+  const note = handoff ? handoff.reason : event.detail;
+  return (
+    <li>
+      <p>
+        {formatClock(event.ts)}, {what}, line {event.line}
+      </p>
+      {note && (
+        <div className="ItemDetail-note">
+          <LongText text={note} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Events({ events }: { events: NightEvent[] }) {
+  return (
+    <section>
+      <h3>Every event</h3>
+      {groupByRole(events).map((group) => (
+        <div key={group.key} className="ItemDetail-role">
+          {group.role && <h4>{plainName(group.role)}</h4>}
+          <ol className="ItemDetail-events">
+            {group.events.map((event) => (
+              <Event key={event.line} event={event} />
+            ))}
+          </ol>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export function ItemDetail({ item }: { item: ItemView }) {
   return (
     <div className="ItemDetail">
       <Texts item={item} />
       <p>Cost: {formatMoney(item.costUsd)}</p>
-      <section>
-        <h3>Every event</h3>
-        <ol className="ItemDetail-events">
-          {item.events.map((event) => (
-            <li key={event.line}>
-              <p>
-                {formatClock(event.ts)}, {event.label}, line {event.line}
-              </p>
-              {event.detail && <p className="ItemDetail-note">{event.detail}</p>}
-            </li>
-          ))}
-        </ol>
-      </section>
+      <Events events={item.events} />
     </div>
   );
 }

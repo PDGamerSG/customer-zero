@@ -1,8 +1,16 @@
 .NightLine {
-  --name-width: 14rem;
+  --name-width: 11rem;
   /* Room for a mark at either end of the line. */
-  --edge: 10px;
+  --edge: 12px;
+  /* Its own stack, so that nothing in it can cover the panel. */
+  isolation: isolate;
   margin-bottom: var(--space-4);
+}
+
+@media (min-width: 62rem) {
+  .NightLine {
+    --name-width: 16rem;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -65,74 +73,8 @@
   position: relative;
 }
 
-.NightLine-overlay {
-  position: absolute;
-  top: 0;
-  left: calc(var(--name-width) + var(--edge));
-  width: calc(100% - var(--name-width) - 2 * var(--edge));
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.NightLine-hatch {
-  stroke: var(--tint);
-  stroke-width: 1;
-  opacity: 0.4;
-}
-
-.NightLine-grid {
-  stroke: var(--tint);
-  opacity: 0.2;
-}
-
-.NightLine-gap {
-  fill: var(--night);
-}
-
-.NightLine-edge {
-  stroke: var(--paper);
-  stroke-width: 1;
-}
-
 .NightLine-lanes {
+  position: relative;
   padding: 0;
   list-style: none;
-}
-
-.NightLine-lane {
-  display: grid;
-  grid-template-columns: var(--name-width) minmax(0, 1fr);
-  align-items: center;
-  width: 100%;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  border-top: 1px solid color-mix(in srgb, var(--tint) 25%, transparent);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-
-.NightLine-lane:focus-visible {
-  outline-offset: -3px;
-}
-
-.NightLine-lane > span:first-child {
-  padding-right: var(--space-2);
-  line-height: 1.2;
-}
-
-.NightLine-track {
-  width: calc(100% - 2 * var(--edge));
-  height: 44px;
-  margin-inline: var(--edge);
-  overflow: visible;
-}
-
-.NightLine-bar {
-  fill: var(--tint);
-  /* Keeps a very short piece of work visible. */
-  stroke: var(--tint);
-  stroke-width: 1;
 }

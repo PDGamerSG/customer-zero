@@ -2,7 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import type { ReactNode } from "react";
 import "./Panel.css";
 
-type Props = { open: boolean; title: string; close: () => void; children: ReactNode };
+type Props = { open: boolean; title: ReactNode; close: () => void; children: ReactNode };
 
 export function Panel({ open, title, close, children }: Props) {
   return (

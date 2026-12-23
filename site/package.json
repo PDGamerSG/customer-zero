@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "tsc --noEmit -p . && vite build",
     "preview": "vite preview",
-    "data": "node scripts/build-render-check.ts"
+    "data": "node scripts/build-render-check.ts",
+    "publish-run": "node scripts/publish-run.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

@@ -1,5 +1,6 @@
 // A browser-safe reader for night.jsonl that treats broken lines as readRunLog does.
 import type { EventKind, LoggedEvent } from "../../../src/runlog.ts";
+import { cleanDeep } from "./clean-text.ts";
 
 /** Must list every kind of src/runlog.ts; the type below fails to compile when one is missing. */
 const KNOWN: Record<EventKind, true> = {
@@ -20,6 +21,12 @@ const KNOWN: Record<EventKind, true> = {
   "case-checked": true,
   "step-skipped-already-done": true,
   "run-end": true,
+  "agent-waiting": true,
+  "agent-progress": true,
+  "crew-error": true,
+  "hostile-checked": true,
+  "queue-empty": true,
+  handoff: true,
 };
 
 /** How every line of a run log begins; a line cut by a kill is a broken piece of one. */
@@ -76,8 +83,11 @@ export function parseLog(content: string): ParsedLog {
       continue;
     }
     log.stamps.push({ ts: raw.ts, runId: raw.runId, line });
-    if (Object.hasOwn(KNOWN, raw.kind)) log.events.push({ ...raw, line } as LoggedEvent);
-    else unknown.set(raw.kind, (unknown.get(raw.kind) ?? 0) + 1);
+    if (Object.hasOwn(KNOWN, raw.kind)) {
+      log.events.push({ ...raw, data: cleanDeep(raw.data), line } as LoggedEvent);
+    } else {
+      unknown.set(raw.kind, (unknown.get(raw.kind) ?? 0) + 1);
+    }
   }
   log.unknownKinds = Object.fromEntries(unknown);
   return log;

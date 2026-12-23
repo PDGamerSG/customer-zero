@@ -7,7 +7,10 @@ export type NightEvent = {
   line: number;
   label: string;
   detail?: string;
+  handoff?: Handoff;
 };
+
+export type Handoff = { from: string; to: string; reason: string };
 
 export type Outcome = "merged" | "parked" | "failed" | "open";
 
@@ -47,18 +50,21 @@ const LABELS: Record<EventKind, string> = {
   "case-checked": "Case checked",
   "step-skipped-already-done": "Step not repeated",
   "run-end": "Run ended",
+  "agent-waiting": "Waiting for the agent",
+  "agent-progress": "Agent still working",
+  "crew-error": "Crew error",
+  "hostile-checked": "Hostile check done",
+  "queue-empty": "Queue empty",
+  handoff: "Handed over",
 };
 
-/** Kinds that show a pair was worked on, not only looked at. */
-const WORK_KINDS: ReadonlySet<EventKind> = new Set([
-  "finding",
+/** Only these make an item: a finding or a parking alone is not work on one. */
+const ITEM_KINDS: ReadonlySet<EventKind> = new Set([
   "verdict",
   "fix-start",
   "fix-result",
   "gate-result",
   "pr-opened",
-  "pr-merged",
-  "parked",
 ]);
 
 const dataOf = (event: LoggedEvent): Loose => event.data as Loose;
@@ -81,9 +87,24 @@ function labelOf(event: LoggedEvent): string {
   return data["passed"] ? "Quality gate passed" : "Quality gate rejected";
 }
 
+function handoffOf(event: LoggedEvent): Handoff {
+  const { from, to, reason } = dataOf(event);
+  return {
+    from: textOf(from) ?? "someone",
+    to: textOf(to) ?? "someone",
+    reason: textOf(reason) ?? "",
+  };
+}
+
+function handoffText({ from, to, reason }: Handoff): string {
+  return reason ? `${from} to ${to}: ${reason}` : `${from} to ${to}`;
+}
+
 function detailOf(event: LoggedEvent): string | null {
   const data = dataOf(event);
   switch (event.kind) {
+    case "handoff":
+      return handoffText(handoffOf(event));
     case "finding":
       return textOf(data["rule"]);
     case "verdict":
@@ -103,7 +124,8 @@ function detailOf(event: LoggedEvent): string | null {
 
 function toNightEvent(event: LoggedEvent): NightEvent {
   const { kind, ts, line } = event;
-  const shown = { kind, ts, line, label: labelOf(event) };
+  const handoff = kind === "handoff" ? { handoff: handoffOf(event) } : {};
+  const shown = { kind, ts, line, label: labelOf(event), ...handoff };
   const detail = detailOf(event);
   return detail === null ? shown : { ...shown, detail };
 }
@@ -165,37 +187,56 @@ function pairOf(event: LoggedEvent): Pair | null {
 const pairKey = ({ templateId, customerId }: Pair): string =>
   JSON.stringify([templateId, customerId]);
 
-/** The one item id seen for each pair, so an event logged without it still finds its item. */
-function loneItemIds(events: LoggedEvent[]): Map<string, string> {
-  const seen = new Map<string, Set<string>>();
-  for (const event of events) {
-    const pair = pairOf(event);
-    const itemId = textOf(dataOf(event)["itemId"]);
-    if (!pair || !itemId) continue;
+const itemIdOf = (event: LoggedEvent): string | null => textOf(dataOf(event)["itemId"]);
+
+/** The values collected for each pair. */
+function byPair(entries: [Pair, string][]): Map<string, Set<string>> {
+  const found = new Map<string, Set<string>>();
+  for (const [pair, value] of entries) {
     const key = pairKey(pair);
-    seen.set(key, (seen.get(key) ?? new Set()).add(itemId));
+    found.set(key, (found.get(key) ?? new Set()).add(value));
   }
+  return found;
+}
+
+function only(values: Set<string> | undefined): string | null {
+  return values?.size === 1 ? ([...values][0] as string) : null;
+}
+
+/** The items of a night, each under its id, or under its pair when no id was logged. */
+function itemsIn(events: LoggedEvent[]): Map<string, Pair> {
+  const makers = events.flatMap((event) => {
+    const pair = ITEM_KINDS.has(event.kind) ? pairOf(event) : null;
+    return pair ? [{ pair, itemId: itemIdOf(event) }] : [];
+  });
+  const ids = byPair(
+    makers.flatMap(({ pair, itemId }): [Pair, string][] => (itemId ? [[pair, itemId]] : [])),
+  );
   return new Map(
-    [...seen].flatMap(([key, ids]) => (ids.size === 1 ? [[key, [...ids][0] as string]] : [])),
+    makers.map(({ pair, itemId }) => [itemId ?? only(ids.get(pairKey(pair))) ?? pairKey(pair), pair]),
   );
 }
 
-function itemKeyOf(event: LoggedEvent, lone: Map<string, string>): string | null {
-  const itemId = textOf(dataOf(event)["itemId"]);
-  if (itemId) return itemId;
-  const pair = pairOf(event);
-  return pair ? (lone.get(pairKey(pair)) ?? pairKey(pair)) : null;
+/** An event without an item id joins its pair's item only when there is exactly one. */
+function grouping(events: LoggedEvent[], items: Map<string, Pair>) {
+  const keys = byPair([...items].map(([key, pair]): [Pair, string] => [pair, key]));
+  return Map.groupBy(events, (event) => {
+    const pair = pairOf(event);
+    return itemIdOf(event) ?? (pair ? only(keys.get(pairKey(pair))) : null);
+  });
 }
 
-/** One item for each pair that was worked on, in the order the work first appears. */
+/** When work on an item began: its first step or ruling, not the scan that found it. */
+export function startOf(events: { kind: string; ts: string }[]): number {
+  const began = events.find(({ kind }) => kind === "step-start" || kind === "verdict");
+  return Date.parse((began ?? events.find(({ kind }) => ITEM_KINDS.has(kind as EventKind)))?.ts ?? "");
+}
+
+/** One item for each pair that was worked on, in the order the work began. */
 export function buildItems(events: LoggedEvent[]): NightItem[] {
-  const lone = loneItemIds(events);
-  const pairs = new Map<string, Pair>();
-  for (const event of events) {
-    const key = itemKeyOf(event, lone);
-    const pair = pairOf(event);
-    if (key && pair && WORK_KINDS.has(event.kind) && !pairs.has(key)) pairs.set(key, pair);
-  }
-  const grouped = Map.groupBy(events, (event) => itemKeyOf(event, lone));
-  return Array.from(pairs, ([key, pair]) => toItem(key, pair, grouped.get(key) ?? []));
+  const items = itemsIn(events);
+  const grouped = grouping(events, items);
+  return Array.from(items, ([key, pair]) => toItem(key, pair, grouped.get(key) ?? [])).sort(
+    (a, b) => (startOf(a.events) || 0) - (startOf(b.events) || 0),
+  );
 }

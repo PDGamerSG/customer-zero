@@ -9,7 +9,7 @@ type Part = { id: string; title: string; body: ReactNode };
 
 function partsOf(story: Story): Part[] {
   return [
-    { id: "needs-you", title: "Needs you", body: <NeedsYou items={story.items} /> },
+    { id: "needs-you", title: "Needs you", body: <NeedsYou needs={story.needs} /> },
     { id: "wrong", title: "What went wrong", body: <Wrong problems={story.wrong} /> },
     { id: "fixed", title: "Fixed and merged", body: <Fixed items={story.items} /> },
   ];

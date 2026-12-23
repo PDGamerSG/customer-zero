@@ -3,15 +3,19 @@ import { formatClock } from "../lib/format.ts";
 import type { Restart } from "../lib/night-log.ts";
 import type { Stamp } from "../lib/night-parse.ts";
 import type { LoggedEvent } from "../../../src/runlog.ts";
-import { itemName, plainName } from "./words.ts";
+import { plainName, templateName } from "./words.ts";
 
-export type CutStep = { name: string; step: string; line: number; ranAgain: boolean };
+type ItemNames = { name: string; customer: string | null };
+
+export type KeptStep = ItemNames & { step: string; line: number };
+
+export type CutStep = KeptStep & { ranAgain: boolean };
 
 export type RestartView = {
   ts: string;
   line: number;
   label: string;
-  kept: number;
+  kept: KeptStep[];
   cut: CutStep[];
 };
 
@@ -46,16 +50,26 @@ function cutSteps(steps: Step[], from: number, at: number): Step[] {
 }
 
 /** Item ids, named by the template and customer of any event that says both. */
-function namesOf(events: LoggedEvent[]): Map<string, string> {
+function namesOf(events: LoggedEvent[]): Map<string, ItemNames> {
   return new Map(
     events.flatMap((event) => {
       const data = event.data as Record<string, unknown>;
       const itemId = textOf(data["itemId"]);
       const template = textOf(data["templateId"]);
       const customer = textOf(data["customerId"]);
-      return itemId && template && customer ? [[itemId, itemName(template, customer)]] : [];
+      if (!itemId || !template || !customer) return [];
+      return [[itemId, { name: templateName(template), customer: plainName(customer) }]];
     }),
   );
+}
+
+function describe(step: Step, names: Map<string, ItemNames>): KeptStep {
+  const unnamed = { name: step.itemId || "An unnamed item", customer: null };
+  return {
+    ...(names.get(step.itemId) ?? unnamed),
+    step: plainName(step.stepId || "unnamed").toLowerCase(),
+    line: step.line,
+  };
 }
 
 /** The times of plug-pulled lines. A line that cannot be read says nothing. */
@@ -87,11 +101,13 @@ export function restartViews({ events, stamps, restarts, pulls }: Log): RestartV
     const from = restarts[index - 1]?.line ?? 0;
     const until = restarts[index + 1]?.line ?? Infinity;
     const after = steps.filter((step) => step.line > line && step.line < until);
-    const skipped = after.filter(({ kind }) => kind === "step-skipped-already-done");
+    // "all" marks an item that another merge had fixed: no step of its own was kept.
+    const skipped = after.filter(
+      ({ kind, stepId }) => kind === "step-skipped-already-done" && stepId !== "all",
+    );
+    const kept = [...new Map(skipped.map((step) => [step.key, step])).values()];
     const cut = cutSteps(steps, from, line).map((step) => ({
-      name: names.get(step.itemId) ?? (step.itemId || "An unnamed item"),
-      step: plainName(step.stepId || "unnamed").toLowerCase(),
-      line: step.line,
+      ...describe(step, names),
       ranAgain: after.some(
         (next) =>
           next.kind === "step-start" && next.itemId === step.itemId && next.stepId === step.stepId,
@@ -99,6 +115,6 @@ export function restartViews({ events, stamps, restarts, pulls }: Log): RestartV
     }));
     const title = isPlanned(restart, stamps, pulls) ? "Planned kill" : "Killed and restarted";
     const label = `${title}, ${formatClock(ts)}`;
-    return { ts, line, label, kept: new Set(skipped.map(({ key }) => key)).size, cut };
+    return { ts, line, label, kept: kept.map((step) => describe(step, names)), cut };
   });
 }

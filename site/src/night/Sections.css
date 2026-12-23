@@ -3,8 +3,13 @@
   flex-direction: column;
   gap: var(--space-6);
   width: 100%;
-  max-width: 45rem;
+  max-width: 76rem;
+  margin-inline: auto;
   overflow-wrap: anywhere;
+}
+
+.Sections > * {
+  max-width: 45rem;
 }
 
 .Sections h2 {
@@ -29,8 +34,13 @@
   font-weight: var(--display-weight);
 }
 
-.Sections-line {
+.Sections-line,
+.Sections-customer {
   color: var(--tint);
+}
+
+.Sections-customer {
+  display: block;
 }
 
 .Sections-tabs {

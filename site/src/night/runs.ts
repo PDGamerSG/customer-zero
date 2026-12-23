@@ -1,4 +1,5 @@
 // The list of published runs, and which of them the address asks for.
+import { cleanText } from "../lib/clean-text.ts";
 
 export type RunEntry = {
   id: string;
@@ -20,7 +21,7 @@ function toEntry(value: unknown): RunEntry | null {
   if (typeof value !== "object" || value === null) return null;
   const { id, label, path, supervisor, trial } = value as Record<string, unknown>;
   if (typeof id !== "string" || typeof label !== "string" || !isSafePath(path)) return null;
-  const entry: RunEntry = { id, label, path, trial: trial === true };
+  const entry: RunEntry = { id, label: cleanText(label), path, trial: trial === true };
   return isSafePath(supervisor) ? { ...entry, supervisor } : entry;
 }
 

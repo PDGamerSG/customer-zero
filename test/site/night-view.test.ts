@@ -3,9 +3,10 @@ import { test } from "node:test";
 import { loadRun, loadRunList, storyFrom, type Fetcher } from "../../site/src/night/load.ts";
 import { parsePlugPulls } from "../../site/src/night/restarts.ts";
 import { isSafePath, parseRunList, pickRun } from "../../site/src/night/runs.ts";
-import { parkedReason, readStory } from "../../site/src/night/story.ts";
-import { buildTimeline, hourMarks, listRows, scaleOf, shapeOf } from "../../site/src/night/timeline.ts";
-import { cutLinesNote, itemName, resultSentence, timingLine } from "../../site/src/night/words.ts";
+import { readStory } from "../../site/src/night/story.ts";
+import { hourMarks, scaleOf } from "../../site/src/night/axis.ts";
+import { buildTimeline, listRows, shapeOf } from "../../site/src/night/timeline.ts";
+import { cutLinesNote, resultSentence, templateName, timingLine } from "../../site/src/night/words.ts";
 
 /** A test fixture line, `minutes` after the start of an invented night. */
 function line(minutes: number, kind: string, data: object = {}): string {
@@ -81,7 +82,8 @@ test("the sentences handle none, one and many", () => {
   assert.equal(resultSentence(0, 0), "No fixes merged, none left for you.");
   assert.match(cutLinesNote(1), /^1 line was/);
   assert.match(cutLinesNote(2), /^2 lines were/);
-  assert.equal(itemName("document-invite.first_send", "no-name"), "Document invite first send, no name");
+  assert.equal(templateName("document-invite.first_send"), "Document invite, first send");
+  assert.equal(templateName("access-auth-2fa.code"), "Access auth 2FA, code");
 });
 
 test("the timing line says start, end, length, cost and what has no cost", () => {
@@ -100,16 +102,16 @@ test("no text of a hostile item is left in the story's views", () => {
   const story = readStory(LOG);
   assert.equal(story.items[1]?.isPrivate, true);
   assert.doesNotMatch(JSON.stringify([story.items, story.wrong, story.restarts]), /secret/);
-  assert.equal(parkedReason(story.items[0]!), "test reason");
+  assert.equal(story.needs[0]?.reason, "test reason");
+  assert.doesNotMatch(JSON.stringify(story.needs), /secret/);
 });
 
 test("a restart says what was kept, what was cut and whether it was planned", () => {
   const [restart] = readStory(LOG).restarts;
   assert.equal(restart?.label, "Killed and restarted, 23:40 IST");
-  assert.equal(restart?.kept, 1);
-  assert.deepEqual(restart?.cut, [
-    { name: "Test template, no name", step: "prove", line: 5, ranAgain: true },
-  ]);
+  const named = { name: "Test template", customer: "No name" };
+  assert.deepEqual(restart?.kept, [{ ...named, step: "judge", line: 7 }]);
+  assert.deepEqual(restart?.cut, [{ ...named, step: "prove", line: 5, ranAgain: true }]);
   const pulled = JSON.stringify({ ts: at(30), kind: "plug-pulled" });
   assert.match(readStory(LOG, pulled).restarts[0]!.label, /^Planned kill/);
   const early = JSON.stringify({ ts: at(2), kind: "plug-pulled" });
@@ -136,8 +138,8 @@ test("the timeline orders lanes, marks them and places cuts and gaps", () => {
     timeline.lanes[0]?.marks.map(({ shape }) => shape),
     ["verdict", "test", "fix-failed", "gate-refused"],
   );
-  assert.ok(Math.abs(timeline.cuts[0]!.x - 100 / 3) < 0.001);
-  assert.deepEqual(timeline.gaps.map(({ label }) => label), ["Quiet for 36m 00s", "Quiet for 1h 11m"]);
+  assert.equal(timeline.cuts[0]!.x, timeline.gaps[0]!.x + timeline.gaps[0]!.width);
+  assert.deepEqual(timeline.gaps.map(({ label }) => label), ["Quiet for 36m", "Quiet for 1h 11m"]);
   assert.deepEqual(listRows(timeline).map(({ type }) => type), ["lane", "gap", "cut", "lane", "gap"]);
 });
 
@@ -166,7 +168,7 @@ test("each kind of event has its own mark or none", () => {
 });
 
 test("an item with no readable time does not break the line", () => {
-  const broken = JSON.stringify({ ts: "never", runId: "r", seq: 1, kind: "parked", data: pair });
+  const broken = JSON.stringify({ ts: "never", runId: "r", seq: 1, kind: "verdict", data: pair });
   const [lane] = buildTimeline(readStory(broken)).lanes;
   assert.deepEqual([lane?.from, lane?.to, lane?.fromTs], [0, 0, ""]);
 });

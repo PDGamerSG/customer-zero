@@ -1,5 +1,6 @@
 // Which run is on the page: a published one, or a file the visitor opened.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { cleanText } from "../lib/clean-text.ts";
 import { LOAD_FAILED_TEXT, loadRun, loadRunList, storyFrom, type Loaded } from "./load.ts";
 import { pickRun, type RunEntry } from "./runs.ts";
 import type { Story } from "./story.ts";
@@ -77,7 +78,7 @@ export function useNight(): NightState {
 
   const openFile = useCallback(
     (file: File) => {
-      const source = { label: file.name, trial: false, runId: null };
+      const source = { label: cleanText(file.name), trial: false, runId: null };
       void show(source, file.text().then((text) => storyFrom(text), () => ({ error: "not-a-log" })));
     },
     [show],

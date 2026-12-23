@@ -1,5 +1,11 @@
 // Turns the text of a night.jsonl into what a page can show.
-import { buildReportData } from "../../../src/report.ts";
+import {
+  buildReportData,
+  buildReportDetails,
+  groupParked,
+  hostileSentence,
+  type NeedsYouGroup,
+} from "../../../src/report.ts";
 import type { LoggedEvent } from "../../../src/runlog.ts";
 import { buildItems, type NightItem } from "./night-items.ts";
 import { parseLog, type Stamp } from "./night-parse.ts";
@@ -37,6 +43,10 @@ export type Night = {
   quietGaps: QuietGap[];
   skippedLines: number[];
   unknownKinds: Record<string, number>;
+  /** Parked emails grouped by customer and reason, as the report groups them. */
+  needsYou: NeedsYouGroup[];
+  /** Counts of the last hostile check, in the report's words. */
+  hostileLine: string | null;
 };
 
 /** Zero for a time that cannot be read, or a clock that was set back. */
@@ -85,6 +95,14 @@ function countSkippedSteps(events: LoggedEvent[]): number {
   return new Set(steps).size;
 }
 
+function hostileLineOf(events: LoggedEvent[]): string | null {
+  const found = events.findLast(({ kind }) => kind === "hostile-checked");
+  const data = (found?.data ?? {}) as Record<string, unknown>;
+  const { passed, blockedAtInput, heldCauses } = data;
+  if (![passed, blockedAtInput, heldCauses].every((count) => Number.isFinite(count))) return null;
+  return `${hostileSentence(data as Parameters<typeof hostileSentence>[0])}.`;
+}
+
 export function parseNight(text: string): Night {
   const { events, stamps, skippedLines, unknownKinds } = parseLog(text);
   const gaps = silences(stamps);
@@ -105,5 +123,7 @@ export function parseNight(text: string): Night {
     quietGaps: gaps.filter(({ ms }) => ms > QUIET_MS),
     skippedLines,
     unknownKinds,
+    needsYou: groupParked(buildReportDetails(events).needsYou),
+    hostileLine: hostileLineOf(events),
   };
 }
