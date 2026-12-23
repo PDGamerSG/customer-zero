@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
+import type { Ledger } from "../ledger.ts";
 import type { PairData } from "../runlog.ts";
 import type { WorkItem } from "../target.ts";
 import type { CrewDeps, CrewTarget, Spend } from "./types.ts";
@@ -26,6 +27,33 @@ export async function checkoutItem(deps: CrewDeps, item: WorkItem, sha: string):
 
 export function leadCustomer(item: WorkItem): string {
   return item.customers[0] ?? "";
+}
+
+export function contentHash(item: WorkItem): string {
+  return createHash("sha256").update(JSON.stringify(item)).digest("hex");
+}
+
+export type LedgerKey = { customerId: string; templateHash: string };
+
+/** An item without customers still needs a row, or it would come back every pass. */
+function ownKey(item: WorkItem): LedgerKey {
+  return { customerId: `item:${item.id}`, templateHash: contentHash(item) };
+}
+
+/** The ledger rows that stand for an item: one per customer, else one for the item itself. */
+export function ledgerKeys(item: WorkItem): LedgerKey[] {
+  if (item.customers.length === 0) return [ownKey(item)];
+  return item.customers.map((customerId) => ({ customerId, templateHash: item.templateHashes[customerId] ?? "" }));
+}
+
+/**
+ * True for an item without customers that was decided before. Items with customers are left to
+ * the pairs, which the Postmaster filters.
+ */
+export function isSettledItem(ledger: Ledger, item: WorkItem): boolean {
+  if (item.customers.length > 0) return false;
+  const { customerId, templateHash } = ownKey(item);
+  return ledger.isSettled(item.caseId, customerId, templateHash);
 }
 
 /** What every event about an item says. */

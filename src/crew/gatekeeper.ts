@@ -4,7 +4,7 @@ import { readRunLog } from "../runlog.ts";
 import type { WorkItem } from "../target.ts";
 import type { PullRequest } from "../tools/github.ts";
 import { cardOf, titleOf } from "./card.ts";
-import { addSpend, branchOf, checkoutItem, costField, pairOf } from "./item.ts";
+import { addSpend, branchOf, checkoutItem, costField, ledgerKeys, pairOf } from "./item.ts";
 import type {
   BuiltItem,
   CrewDeps,
@@ -57,14 +57,13 @@ export async function publishItem(
 
 type Settlement = { status: PairStatus; prUrl: string | null; commitSha: string | null; reason: string | null };
 
-/** One ledger row for every customer of the item. */
+/** One ledger row for every customer of the item, or one for an item without any. */
 function settleAll(deps: CrewDeps, item: WorkItem, settlement: Settlement): void {
   const decidedAt = deps.now().toISOString();
-  for (const customerId of item.customers) {
+  for (const key of ledgerKeys(item)) {
     deps.ledger.settle({
       templateId: item.caseId,
-      customerId,
-      templateHash: item.templateHashes[customerId] ?? "",
+      ...key,
       findingRule: item.rule,
       decidedAt,
       ...settlement,

@@ -1,6 +1,12 @@
 import type { StatusCounts } from "./ledger.ts";
 import { escapeCell } from "./markdown.ts";
-import type { EventKind, GateResultData, LoggedEvent, PairData } from "./runlog.ts";
+import type {
+  EventKind,
+  GateResultData,
+  HostileCheckedData,
+  LoggedEvent,
+  PairData,
+} from "./runlog.ts";
 
 /** A longer silence than this is a pause, not work. */
 const MAX_WORK_GAP_MS = 5 * 60 * 1000;
@@ -21,6 +27,8 @@ export type ReportData = {
   costUsd: number;
   fixResultsWithoutCost: number;
   ledger: StatusCounts;
+  /** From the last hostile check; left out when there was none. */
+  hostile?: HostileCheckedData;
 };
 
 export type FixRow = PairData & {
@@ -114,7 +122,9 @@ export function buildReportData(events: LoggedEvent[], ledgerCounts: StatusCount
   const results = ofKind(events, "fix-result").map(({ data }) => data);
   const costs = results.map(({ cost_usd }) => cost_usd).filter((cost) => Number.isFinite(cost));
   const judged = ofKind(events, "verdict").map(({ data }) => data.cost_usd ?? 0);
+  const hostile = ofKind(events, "hostile-checked").at(-1)?.data;
   return {
+    ...(hostile && { hostile }),
     templates: new Set(pairs.map(({ templateId }) => templateId)).size,
     customers: new Set(pairs.map(({ customerId }) => customerId)).size,
     pairsRendered: rendered.size,
@@ -168,6 +178,10 @@ function problemOf(event: LoggedEvent): Problem | null {
     const reason = detail ?? NOT_RECORDED;
     const text = `${templateId} / ${customerId} at ${commitSha}: ${reason}`;
     return { line, what: "Gate rejection", detail: text };
+  }
+  if (event.kind === "crew-error") {
+    const { where, message } = event.data;
+    return { line, what: "Crew error", detail: `${where}: ${message}` };
   }
   return null;
 }
@@ -223,6 +237,12 @@ function summaryLines(data: ReportData): string[] {
   ];
 }
 
+function hostileLines({ hostile }: ReportData): string[] {
+  if (!hostile) return [];
+  const { passed, heldForReview } = hostile;
+  return [`- ${passed} hostile checks passed, ${heldForReview} held for private review`];
+}
+
 function numberLines(data: ReportData): string[] {
   const rules = Object.entries(data.findingsByRule)
     .sort(([first], [second]) => first.localeCompare(second, "en"))
@@ -243,6 +263,7 @@ function numberLines(data: ReportData): string[] {
     `- True working time: ${formatDuration(data.workingMs)}`,
     `- Money spent: ${formatMoney(data)}`,
     `- Ledger: clean ${clean}, fixed ${fixed}, parked ${parked}, rejected ${rejected}`,
+    ...hostileLines(data),
   ];
 }
 

@@ -58,7 +58,10 @@ test("a passing fix is verified, published once, gated and merged once", async (
 
   const gate = await gateItem(crew.deps, item, results);
   assert.deepEqual(gate, { headSha: "commit-2", gate: "passed", costUsd: null, sessions: [], stop: null });
-  assert.match(crew.github.pullRequests[0]?.body ?? "", /passed at commit commit-2/);
+  assert.match(
+    crew.github.pullRequests[0]?.body ?? "",
+    /passed, no new issues on this pull request, at commit commit-2/,
+  );
 
   const gated = { ...results, gate };
   const merged = await mergeItem(crew.deps, item, gated);
@@ -100,12 +103,14 @@ test("a fix that never passes parks the item after two repairs", async () => {
   assert.equal(crew.requests.length, 5);
 });
 
-test("a gate that is not required is logged as skipped", async () => {
+test("a gate that is not required is logged as skipped, and the item is parked, not merged", async () => {
   const crew = createFakeCrew();
   crew.deps.target.gate.required = false;
   const results = await publish(crew);
   const gate = await gateItem(crew.deps, item, results);
-  assert.equal(gate.gate, "skipped");
+  assert.equal(gate.gate, "waiting");
+  assert.deepEqual(gate.stop, { status: "parked", reason: "gate-not-asked" });
+  assert.equal(crew.github.calls.merge, 0);
   assert.equal(crew.sonar.calls.prGateStatus, 0);
   assert.deepEqual(crew.eventsOf("gate-result")[0], {
     templateId: "welcome",
@@ -116,7 +121,7 @@ test("a gate that is not required is logged as skipped", async () => {
     skipped: true,
     detail: "skipped (not required)",
   });
-  assert.match(crew.github.pullRequests[0]?.body ?? "", /not checked \(gate not required\)/);
+  assert.match(crew.github.pullRequests[0]?.body ?? "", /waiting at commit commit-2/);
 });
 
 test("a stale analysis is waited out, and one that never comes parks the item", async () => {
@@ -161,7 +166,7 @@ test("a rejected gate is repaired, pushed and waited for again", async () => {
   assert.match(crew.prompt(3), /new_coverage is 10 \(limit 80\)\n- .*welcome.tsx:3 ts:S1: tidy/);
   assert.equal(crew.eventsOf("gate-result")[0]?.["detail"], CONDITIONS);
   assert.equal(crew.eventsOf("fix-result")[1]?.["cost_usd"], 0.5);
-  assert.match(crew.github.pullRequests[0]?.body ?? "", /passed at commit commit-3[\s\S]*\$2\.0000/);
+  assert.match(crew.github.pullRequests[0]?.body ?? "", /passed, no new issues on this pull request, at commit commit-3[\s\S]*\$2\.0000/);
 });
 
 test("two repair rounds are the limit, also across a restart", async () => {

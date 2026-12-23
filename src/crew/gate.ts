@@ -59,7 +59,7 @@ async function issueText(deps: CrewDeps, prNumber: number, conditions: string): 
 }
 
 type Look =
-  | { kind: "accepted"; state: GateState }
+  | { kind: "accepted" }
   | { kind: "stuck"; reason: string }
   | { kind: "rejected"; detail: string; problem: string };
 
@@ -78,13 +78,13 @@ async function lookAt(watch: Watch): Promise<Look> {
   }
   if (!watch.deps.target.gate.required) {
     logGate(watch, { passed: false, skipped: true, detail: "skipped (not required)" });
-    return { kind: "accepted", state: "skipped" };
+    return { kind: "stuck", reason: "gate-not-asked" };
   }
   const gate = await awaitGate(watch);
   if (gate === null) return { kind: "stuck", reason: "gate-not-computed" };
   if (gate.status === "OK") {
     logGate(watch, { passed: true });
-    return { kind: "accepted", state: "passed" };
+    return { kind: "accepted" };
   }
   const detail = failedConditions(gate);
   logGate(watch, { passed: false, detail });
@@ -156,8 +156,8 @@ async function watchPullRequest(
     const look = await lookAt({ deps, item, prNumber, headSha: progress.headSha });
     if (look.kind === "stuck") return parked(progress, "waiting", look.reason);
     if (look.kind === "accepted") {
-      await card(look.state);
-      return ended(progress, look.state, null);
+      await card("passed");
+      return ended(progress, "passed", null);
     }
     await card("failed");
     const reason = `gate rejected: ${look.detail}`;

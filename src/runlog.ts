@@ -19,6 +19,11 @@ export const EVENT_KINDS = [
   "case-checked",
   "step-skipped-already-done",
   "run-end",
+  "agent-waiting",
+  "agent-progress",
+  "crew-error",
+  "hostile-checked",
+  "queue-empty",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
@@ -61,6 +66,12 @@ export type CaseCheckedData = {
 };
 export type PrData = PairData & { prUrl: string };
 export type ParkedData = PairData & { reason: string };
+export type AgentWaitingData = { reason: string; minutes: number };
+export type CrewErrorData = { where: string; message: string };
+/** Counts only: nothing about a hostile customer goes into the log. */
+export type HostileCheckedData = { passed: number; heldForReview: number };
+/** Counts of (case, customer) pairs. */
+export type QueueEmptyData = { rendered: number; open: number; settled: number };
 type OpenData = Record<string, unknown>;
 
 export type EventDataMap = {
@@ -81,6 +92,11 @@ export type EventDataMap = {
   "case-checked": CaseCheckedData;
   "step-skipped-already-done": OpenData;
   "run-end": OpenData;
+  "agent-waiting": AgentWaitingData;
+  "agent-progress": { seconds: number };
+  "crew-error": CrewErrorData;
+  "hostile-checked": HostileCheckedData;
+  "queue-empty": QueueEmptyData;
 };
 
 /** One event as written, discriminated by kind. */
@@ -144,9 +160,9 @@ export function readRunLog(path: string): RunLogContents {
   return parseLog(readFileSync(path, "utf8"));
 }
 
-export function createRunLog(dir: string, runId: string): RunLog {
+export function createRunLog(dir: string, runId: string, fileName = `${runId}.jsonl`): RunLog {
   mkdirSync(dir, { recursive: true });
-  const path = join(dir, `${runId}.jsonl`);
+  const path = join(dir, fileName);
   const content = existsSync(path) ? readFileSync(path, "utf8") : "";
   let seq = parseLog(content).events.at(-1)?.seq ?? 0;
   // A cut last line must not swallow the next event.

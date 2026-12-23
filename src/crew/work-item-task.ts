@@ -12,7 +12,7 @@ import {
 import type { WorkItem } from "../target.ts";
 import { fixDefect, proveDefect } from "./builder.ts";
 import { finishStopped, gateItem, mergeItem, publishItem, verifyItem } from "./gatekeeper.ts";
-import { addSpend } from "./item.ts";
+import { addSpend, contentHash } from "./item.ts";
 import { judgeItem } from "./judge.ts";
 import type { CrewDeps, GatedItem, MergeResult, Spend, StepResult, Stop } from "./types.ts";
 
@@ -46,7 +46,9 @@ type Task = { deps: CrewDeps; journal: OmegaDurableTaskJournalStore; item: WorkI
 type Epoch = Task & { epochId: string; interrupted: readonly string[] };
 
 /** When the template changes, the same item is new work. */
-function contentOf({ templateHashes }: WorkItem): string {
+function contentOf(item: WorkItem): string {
+  const { customers, templateHashes } = item;
+  if (customers.length === 0) return contentHash(item).slice(0, 8);
   const hashes = JSON.stringify(Object.values(templateHashes).sort((a, b) => a.localeCompare(b)));
   return createHash("sha256").update(hashes).digest("hex").slice(0, 8);
 }
