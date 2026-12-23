@@ -1,7 +1,7 @@
 import type { Git } from "../../src/tools/git.ts";
 
 type Checkout = { branch: string; head: string; uncommitted: Set<string> };
-type Commit = { parent: string; files: string[] };
+type Commit = { parent: string; files: string[]; subject: string; contents: Map<string, string> };
 
 export type FakeGit = Git & {
   calls: Record<keyof Git, number>;
@@ -10,11 +10,24 @@ export type FakeGit = Git & {
   base: string;
   /** Stands for work done in a checkout. */
   edit(dir: string, ...files: string[]): void;
+  /** Like `edit`, for a file whose content is read back with `fileAt`. */
+  write(dir: string, file: string, content: string): void;
 };
 
 export function createFakeGit(baseBranch = "main"): FakeGit {
   const checkouts = new Map<string, Checkout>();
   const commits = new Map<string, Commit>();
+  const written = new Map<string, Map<string, string>>();
+  /** Newest first, down to but without `fromSha`. */
+  const since = (fromSha: string, toSha: string): Commit[] => {
+    const found: Commit[] = [];
+    let sha = toSha;
+    for (let commit = commits.get(sha); commit && sha !== fromSha; commit = commits.get(sha)) {
+      found.push(commit);
+      sha = commit.parent;
+    }
+    return found;
+  };
   const calls: Record<keyof Git, number> = {
     fetch: 0,
     remoteSha: 0,
@@ -22,6 +35,8 @@ export function createFakeGit(baseBranch = "main"): FakeGit {
     checkoutAt: 0,
     headSha: 0,
     commitCount: 0,
+    commitSubjects: 0,
+    fileAt: 0,
     changedFiles: 0,
     discard: 0,
     commitAll: 0,
@@ -40,6 +55,11 @@ export function createFakeGit(baseBranch = "main"): FakeGit {
     base: "base-0",
     edit(dir, ...files) {
       for (const file of files) at(dir).uncommitted.add(file);
+    },
+    write(dir, file, content) {
+      fake.edit(dir, file);
+      const pending = written.get(dir) ?? new Map<string, string>();
+      written.set(dir, pending.set(file, content));
     },
     async fetch() {
       calls.fetch += 1;
@@ -62,35 +82,36 @@ export function createFakeGit(baseBranch = "main"): FakeGit {
     },
     async commitCount(_dir, fromSha, toSha) {
       calls.commitCount += 1;
-      let count = 0;
-      let sha = toSha;
-      for (let commit = commits.get(sha); commit && sha !== fromSha; commit = commits.get(sha)) {
-        count += 1;
-        sha = commit.parent;
-      }
-      return count;
+      return since(fromSha, toSha).length;
+    },
+    async commitSubjects(dir, fromSha, toSha) {
+      calls.commitSubjects += 1;
+      return since(fromSha, toSha === "HEAD" ? at(dir).head : toSha).map(({ subject }) => subject);
+    },
+    async fileAt(dir, sha, path) {
+      calls.fileAt += 1;
+      const history = since("", sha === "HEAD" ? at(dir).head : sha);
+      return history.find(({ contents }) => contents.has(path))?.contents.get(path) ?? null;
     },
     async changedFiles(dir, sinceSha) {
       calls.changedFiles += 1;
       const { head, uncommitted } = at(dir);
-      const files = new Set(uncommitted);
-      let sha = head;
-      for (let commit = commits.get(sha); commit && sha !== sinceSha; commit = commits.get(sha)) {
-        for (const file of commit.files) files.add(file);
-        sha = commit.parent;
-      }
+      const files = new Set([...uncommitted, ...since(sinceSha, head).flatMap((commit) => commit.files)]);
       return [...files].sort((a, b) => (a < b ? -1 : 1));
     },
     async discard(dir) {
       calls.discard += 1;
       at(dir).uncommitted.clear();
     },
-    async commitAll(dir) {
+    async commitAll(dir, message) {
       calls.commitAll += 1;
       const checkout = at(dir);
       if (checkout.uncommitted.size === 0) return checkout.head;
       const sha = `commit-${commits.size + 1}`;
-      commits.set(sha, { parent: checkout.head, files: [...checkout.uncommitted] });
+      const [subject = ""] = message.split("\n");
+      const contents = written.get(dir) ?? new Map<string, string>();
+      written.delete(dir);
+      commits.set(sha, { parent: checkout.head, files: [...checkout.uncommitted], subject, contents });
       checkout.head = sha;
       checkout.uncommitted.clear();
       return sha;

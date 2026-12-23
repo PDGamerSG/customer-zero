@@ -1,6 +1,9 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { WorkItem } from "../target.ts";
 import { CONTROL_ID, readBefore, renderControl, renderItem, type Renders } from "./before.ts";
-import { repairFix, testCommandOf } from "./builder.ts";
+import { COVER_SUBJECT, PROOF_MARK, repairFix, testCommandOf } from "./builder.ts";
+import { growthProblem } from "./grow-only.ts";
 import { addSpend, checkoutItem, leadCustomer, logHandoff, slotDir } from "./item.ts";
 import { differingLines, quoteChange, viewsOf } from "./quotes.ts";
 import type {
@@ -30,17 +33,49 @@ type Context = {
   after: CaseRender[];
 };
 
-async function checkFiles({ deps, prove, dir }: Context): Promise<Outcome> {
+/** Runs the grown test on the sources as they were before the fix, where it must still fail. */
+async function failsWithoutFix({ deps, item, prove, dir }: Context, grown: string): Promise<string | null> {
+  const headSha = await deps.git.headSha(dir);
+  try {
+    await checkoutItem(deps, item, prove.testSha);
+    const path = join(dir, prove.testFile);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, grown);
+    const { code, output } = await deps.runTargetCommand(dir, testCommandOf(deps, item));
+    if (code !== null && code !== 0 && output.includes(PROOF_MARK)) return null;
+    return "the grown proving test no longer fails without the fix; the first assertions must still run";
+  } finally {
+    await checkoutItem(deps, item, headSha);
+  }
+}
+
+/** The proving test stays as it was; after a coverage round it may have grown. */
+async function testProblem(context: Context): Promise<string | null> {
+  const { deps, prove, dir } = context;
+  const subjects = await deps.git.commitSubjects(dir, prove.testSha, "HEAD");
+  if (!subjects.some((subject) => subject.startsWith(COVER_SUBJECT))) {
+    return `the proving test ${prove.testFile} was changed; put it back as it was`;
+  }
+  const first = await deps.git.fileAt(dir, prove.testSha, prove.testFile);
+  const grown = await deps.git.fileAt(dir, "HEAD", prove.testFile);
+  return growthProblem(first ?? "", grown ?? "") ?? failsWithoutFix(context, grown ?? "");
+}
+
+async function checkFiles(context: Context): Promise<Outcome> {
+  const { deps, prove, dir } = context;
   const changed = await deps.git.changedFiles(dir, prove.testSha);
   if (changed.includes(prove.testFile)) {
-    return { problem: `the proving test ${prove.testFile} was changed; put it back as it was` };
+    const problem = await testProblem(context);
+    if (problem) return { problem };
   }
   if (changed.length === 0) return { problem: "no file was changed, so nothing is fixed" };
   if (changed.length > MAX_CHANGED_FILES) {
     return { problem: `${changed.length} files changed, at most ${MAX_CHANGED_FILES} may` };
   }
   const prefixes = [...deps.target.protectedPaths, `${deps.target.testDir}/`];
-  const refused = changed.filter((file) => prefixes.some((prefix) => file.startsWith(prefix)));
+  const refused = changed.filter(
+    (file) => file !== prove.testFile && prefixes.some((prefix) => file.startsWith(prefix)),
+  );
   if (refused.length > 0) return { problem: `these files may not change: ${refused.join(", ")}` };
   return { result: `${changed.length} changed, none protected` };
 }
@@ -181,6 +216,8 @@ export type RepairPlan = {
   firstProblem?: string;
   /** The number of the first repair, for the names of its files. */
   firstAttempt?: number;
+  /** SonarQube refuses only what no test runs: the repairs add to the proving test. */
+  coverage?: boolean;
 };
 
 /** The log of the Gatekeeper's verification sending the work back to the Builder. */
@@ -197,7 +234,7 @@ export async function verifyWithRepairs(
   prove: ProveResult,
   startSha: string,
   maxRepairs: number,
-  { firstProblem, firstAttempt = 1 }: Pick<RepairPlan, "firstProblem" | "firstAttempt"> = {},
+  { firstProblem, firstAttempt = 1, coverage = false }: Omit<RepairPlan, "startSha" | "maxRepairs"> = {},
 ): Promise<VerifyResult> {
   await checkoutItem(deps, item, startSha);
   const spent: Spend[] = [];
@@ -208,7 +245,10 @@ export async function verifyWithRepairs(
     problem = checked?.ok === false ? checked.problem : (problem ?? "");
     // Without a check of its own, the problem came from the gate, which has logged it.
     if (checked) logSentBack(deps, item, problem);
-    const fixed = await repairFix(deps, item, judge, prove, problem, firstAttempt + repair);
+    // A refused try must not make the Builder forget which lines no test runs.
+    const told = coverage && checked && firstProblem ? `${firstProblem}\nYour last try was refused: ${problem}` : problem;
+    const step = { problem: told, attempt: firstAttempt + repair, coverage };
+    const fixed = await repairFix(deps, item, judge, prove, step);
     spent.push(fixed);
     headSha = fixed.headSha;
     checked = await verifyHead(deps, item, prove);

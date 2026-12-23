@@ -1,13 +1,15 @@
 import type { WorkItem } from "../target.ts";
 import { runBuilderOrJudge, spendOf } from "./agent-step.ts";
-import { saveBefore } from "./before.ts";
+import { CONTROL_ID, saveBefore } from "./before.ts";
 import { addSpend, checkoutItem, logHandoff, pairOf, slotDir } from "./item.ts";
 import { asData, commonSlots, fillPrompt, findingSlots } from "./prompts.ts";
 import type { CrewDeps, FixResult, JudgeResult, ProveResult, RepairResult, Spend } from "./types.ts";
 
 const PROOF_TRIES = 2;
-const PROOF_MARK = "customer-zero:";
+export const PROOF_MARK = "customer-zero:";
 const OUTPUT_TAIL_CHARS = 2000;
+/** Starts the subject of a coverage round's commit: the branch remembers that there was one. */
+export const COVER_SUBJECT = "test: cover ";
 
 function testName({ caseId, id }: WorkItem): string {
   return `customer-zero-${caseId.replace(/[^a-z0-9]/g, "-")}-${id.slice(0, 8)}.test.ts`;
@@ -37,6 +39,12 @@ function builderSlots(deps: CrewDeps, item: WorkItem, judge: JudgeResult): Recor
     testFile: testFileOf(deps, item),
     command: testCommandOf(deps, item),
   };
+}
+
+/** The control customer's name, which the proving test must also show. */
+function ordinaryName({ customers }: CrewDeps): string {
+  const ordinary = customers.find(({ id }) => id === CONTROL_ID);
+  return asData(JSON.stringify(ordinary?.name ?? null));
 }
 
 async function onlyTheTest(deps: CrewDeps, item: WorkItem, baseSha: string): Promise<string | null> {
@@ -76,7 +84,11 @@ export async function proveDefect(
   let problem: string | null = null;
   for (let attempt = 1; attempt <= PROOF_TRIES; attempt += 1) {
     await checkoutItem(deps, item, baseSha);
-    const slots = { ...builderSlots(deps, item, judge), problem: asData(problem ?? "none") };
+    const slots = {
+      ...builderSlots(deps, item, judge),
+      ordinaryName: ordinaryName(deps),
+      problem: asData(problem ?? "none"),
+    };
     const prompt = fillPrompt("prove", slots);
     const { result } = await runBuilderOrJudge(deps, item, "prove", attempt, "build", prompt);
     spent.push(spendOf(result));
@@ -97,12 +109,12 @@ export async function proveDefect(
 async function buildAndCommit(
   deps: CrewDeps,
   item: WorkItem,
-  step: { name: string; attempt: number; prompt: string },
+  step: { name: string; attempt: number; prompt: string; subject?: string },
 ): Promise<RepairResult> {
-  const { name, attempt, prompt } = step;
+  const { name, attempt, prompt, subject = "fix: " } = step;
   const { result, traceId } = await runBuilderOrJudge(deps, item, name, attempt, "build", prompt);
   const spend = spendOf(result);
-  const message = commitMessage(`fix: ${item.rule} in ${item.caseId}`, spend.sessions);
+  const message = commitMessage(`${subject}${item.rule} in ${item.caseId}`, spend.sessions);
   const headSha = await deps.git.commitAll(slotDir(deps.target, item.id), message);
   logHandoff(deps, item, { from: "builder", to: "gatekeeper", reason: `${name} committed`, traceId });
   return { headSha, ...spend, stop: null };
@@ -126,10 +138,10 @@ export function repairFix(
   item: WorkItem,
   judge: JudgeResult,
   prove: ProveResult,
-  problem: string,
-  attempt: number,
+  { problem, attempt, coverage }: { problem: string; attempt: number; coverage: boolean },
 ): Promise<RepairResult> {
   const slots = { ...builderSlots(deps, item, judge), testFile: prove.testFile, problem: asData(problem) };
-  const prompt = fillPrompt("repair", slots);
-  return buildAndCommit(deps, item, { name: "repair", attempt, prompt });
+  const prompt = fillPrompt(coverage ? "cover" : "repair", slots);
+  const subject = coverage ? COVER_SUBJECT : undefined;
+  return buildAndCommit(deps, item, { name: "repair", attempt, prompt, ...(subject && { subject }) });
 }

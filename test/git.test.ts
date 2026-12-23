@@ -204,6 +204,18 @@ test("commitCount counts the commits between two shas", async () => {
   assert.equal(await git.commitCount(slot, base, head), 2);
 });
 
+test("commit subjects and a file's committed content are read", async () => {
+  const { main, git, slot } = setUp();
+  const base = sh(main, "rev-parse", "HEAD");
+  await git.checkoutAt(slot, "fix/a", base);
+  commit(slot, "one.txt", "first\n");
+  commit(slot, "two.txt", "second\n");
+  put(slot, "one.txt", "not committed\n");
+  assert.deepEqual(await git.commitSubjects(slot, base, "HEAD"), ["two.txt", "one.txt"]);
+  assert.equal(await git.fileAt(slot, "HEAD", "one.txt"), "first\n");
+  assert.equal(await git.fileAt(slot, base, "one.txt"), null);
+});
+
 test("commitAll uses the configured author and runs no hooks", async () => {
   const { main, git, slot } = setUp([]);
   sh(main, "config", "user.email", "configured@example.com");

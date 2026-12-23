@@ -28,6 +28,8 @@ export type CrewTarget = {
   name: string;
   forkRepo: string;
   baseBranch: string;
+  /** Put before the item's id to name its branch. */
+  branchPrefix: string;
   /** Worktree folders. */
   slotsDir: string;
   /** Pool size, at most 4. */

@@ -11,6 +11,10 @@ export type Git = {
   headSha(dir: string): Promise<string>;
   /** The commits reachable from `toSha` and not from `fromSha`. */
   commitCount(dir: string, fromSha: string, toSha: string): Promise<number>;
+  /** The subjects of the commits that `commitCount` counts. */
+  commitSubjects(dir: string, fromSha: string, toSha: string): Promise<string[]>;
+  /** A file's content as committed at `sha`, or null when it is not there. */
+  fileAt(dir: string, sha: string, path: string): Promise<string | null>;
   /** Committed since `sinceSha`, uncommitted and untracked. */
   changedFiles(dir: string, sinceSha: string): Promise<string[]>;
   discard(dir: string): Promise<void>;
@@ -191,6 +195,16 @@ async function commitCount(context: Context, dir: string, fromSha: string, toSha
   return Number(await gitLine(context, dir, "rev-list", "--count", `${fromSha}..${toSha}`, "--"));
 }
 
+async function commitSubjects(context: Context, dir: string, fromSha: string, toSha: string): Promise<string[]> {
+  const output = await git(context, dir, "log", "-z", "--format=%s", `${fromSha}..${toSha}`, "--");
+  return nulList(output);
+}
+
+async function fileAt(context: Context, dir: string, sha: string, path: string): Promise<string | null> {
+  const result = await tryGit(context, dir, ["cat-file", "blob", `${sha}:${path}`]);
+  return result.code === 0 ? result.stdout : null;
+}
+
 async function changedFiles(context: Context, dir: string, sinceSha: string): Promise<string[]> {
   const diff = ["diff", "--name-only", "--no-renames", "-z"];
   const outputs = [
@@ -269,6 +283,8 @@ export function createGit(options: GitOptions): Git {
     checkoutAt: (dir, branch, sha) => checkoutAt(context, resolve(dir), branch, sha),
     headSha: (dir) => headSha(context, dir),
     commitCount: (dir, fromSha, toSha) => commitCount(context, dir, fromSha, toSha),
+    commitSubjects: (dir, fromSha, toSha) => commitSubjects(context, dir, fromSha, toSha),
+    fileAt: (dir, sha, path) => fileAt(context, dir, sha, path),
     changedFiles: (dir, sinceSha) => changedFiles(context, dir, sinceSha),
     discard: (dir) => resetAndClean(context, dir),
     commitAll: (dir, message) => commitAll(context, dir, message),

@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { HELP, parseNightOptions, readLimits, UsageError } from "../src/crew/night-options.ts";
+import { branchOf } from "../src/crew/item.ts";
 import { loadCrewTarget } from "../src/crew/target-config.ts";
+import { item } from "./fakes/fake-work.ts";
 
 const root = mkdtempSync(join(tmpdir(), "config-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -45,6 +47,16 @@ test("names the wrong key of a crew target", () => {
     assert.throws(() => loadCrewTarget(written({ ...documenso.crew, ...change }), {}), message);
   }
   assert.throws(() => loadCrewTarget(written(undefined), {}), /"crew" must be an object/);
+});
+
+test("names branches with the default prefix or the target's own", () => {
+  const named = (file: string) => branchOf(loadCrewTarget(file, {}).crew, item);
+  assert.equal(named(targetFile), `customer-zero/${item.id}`);
+  assert.equal(named(join(projectDir, "targets/documenso-followup.json")), `customer-zero-followup/${item.id}`);
+  for (const branchPrefix of ["next", "a../", "a b/", "Next/", "a/b/", `${"a".repeat(40)}/`, 1]) {
+    const file = written({ ...documenso.crew, branchPrefix });
+    assert.throws(() => loadCrewTarget(file, {}), /"crew\.branchPrefix"/, String(branchPrefix));
+  }
 });
 
 const base = ["--target", targetFile, "--state", join(root, "state")];

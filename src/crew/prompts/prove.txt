@@ -12,6 +12,7 @@ The value is lost at: {{file}}:{{line}}
 
 BEGIN DATA
 Customer's name value (JSON): {{customerName}}
+Ordinary customer's name value (JSON): {{ordinaryName}}
 Before quote: {{before}}
 Why it is a defect: {{reason}}
 Problem with your previous try: {{problem}}
@@ -22,6 +23,8 @@ About the target:
 
 Write exactly one new file, `{{testFile}}`, that renders this template with the same props as the caller for this customer and asserts the email reads right.
 - Every `expect` has a message that starts with `customer-zero:`, for example `expect(text, 'customer-zero: greeting has a name').not.toContain('Hi ,')`.
+- The test also renders the same email, with the same props, with the ordinary customer's name value in place of this customer's, and asserts that this value is shown in the email.
+- The assertion for this customer is the one that fails now. The one for the ordinary value passes now and must keep passing.
 - The assertion must describe what a good email looks like for the reader, must not depend on the wording of one particular fix, and must fail now.
 - Run it with: `{{command}}`
 - The test is published in a public pull request: keep comments and test names about the email only, and describe no security weakness.
