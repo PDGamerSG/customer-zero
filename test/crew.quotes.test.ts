@@ -18,6 +18,12 @@ test("runs of three or more padding groups are removed", () => {
   ]);
 });
 
+test("long lines of invisible characters are handled", () => {
+  assert.equal(withoutPadding(`${GROUP.repeat(5000)}word`), "word");
+  const unmatched = `${"\u200b".repeat(100_000)} \u200b.`;
+  assert.equal(withoutPadding(unmatched), unmatched);
+});
+
 test("joiners inside real text stay", () => {
   for (const name of ["\u0915\u094d\u200d\u0937", "\u{1f468}\u200d\u{1f469}\u200d\u{1f467}", "a \u200d \u200d b"]) {
     assert.equal(withoutPadding(name), name);

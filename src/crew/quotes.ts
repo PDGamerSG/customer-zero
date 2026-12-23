@@ -6,12 +6,44 @@ import type { CaseRender } from "./types.ts";
 const MAX_QUOTE = 200;
 // Email libraries fill the preview line with groups of invisible characters, split by spaces.
 // Three groups or more are padding; one joiner inside a word or an emoji is spelling.
-const PADDING_RUN =
-  /[\u034f\u200b-\u200d\ufeff]+(?:[ \u00a0][\u034f\u200b-\u200d\ufeff]+){2,}[ \u00a0]?/g;
+const PADDING = new Set(["\u034f", "\u200b", "\u200c", "\u200d", "\ufeff"]);
+const GAPS = new Set([" ", "\u00a0"]);
 const INVISIBLE = /[\s\p{Cf}\u034f]/gu;
 
+function groupEnd(line: string, from: number): number {
+  let end = from;
+  while (PADDING.has(line.charAt(end))) end += 1;
+  return end;
+}
+
+/** The groups that start at `from`, each one single gap after the last. */
+function paddingRun(line: string, from: number): { end: number; groups: number } {
+  let end = groupEnd(line, from);
+  let groups = 1;
+  while (GAPS.has(line.charAt(end)) && PADDING.has(line.charAt(end + 1))) {
+    end = groupEnd(line, end + 1);
+    groups += 1;
+  }
+  return { end, groups };
+}
+
+// A linear scan: a regular expression for these runs takes quadratic time on a long line.
+function dropPadding(line: string): string {
+  let kept = "";
+  let at = 0;
+  while (at < line.length) {
+    const { end, groups } = PADDING.has(line.charAt(at))
+      ? paddingRun(line, at)
+      : { end: at + 1, groups: 0 };
+    if (groups < 3) kept += line.slice(at, end);
+    // A dropped run takes the gap after it along.
+    at = groups >= 3 && GAPS.has(line.charAt(end)) ? end + 1 : end;
+  }
+  return kept;
+}
+
 export function withoutPadding(line: string): string {
-  return line.replace(PADDING_RUN, "").trim();
+  return dropPadding(line).trim();
 }
 
 export function hasVisibleText(line: string): boolean {
