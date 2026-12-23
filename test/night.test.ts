@@ -156,7 +156,7 @@ test("a full night: one defect is fixed, one is guarded, and a second pass only 
   for (const secret of [HOSTILE.id, "secret-evil", "Zed ", "becomes a link", "no-auto-link"]) {
     assert.equal(shared.includes(secret), false, secret);
   }
-  assert.match(everyText(night.runs), /hostile checks passed, [1-9]\d* held for private review/);
+  assert.match(everyText(night.runs), /hostile checks passed, [1-9]\d* kinds? of finding held for private review/);
   assert.match(everyText(night.runs), /> All quiet\./);
 });
 

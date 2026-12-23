@@ -2,10 +2,12 @@ import {
   buildReportData,
   buildReportDetails,
   formatDuration,
+  hostileSentence,
   ofKind,
+  plural,
   renderReportMarkdown,
 } from "./report.ts";
-import type { LoggedEvent, PairData, RunLogContents } from "./runlog.ts";
+import type { HostileCheckedData, LoggedEvent, PairData, RunLogContents } from "./runlog.ts";
 
 export type Check = { name: string; ok: boolean; detail: string; lines: number[] };
 export type Restart = {
@@ -16,7 +18,7 @@ export type Restart = {
   ranAgain: boolean;
 };
 export type CustomerCount = { customerId: string; cases: number; casesWithFindings: number };
-export type HostileChecks = { passed: number; heldForReview: number };
+export type HostileChecks = HostileCheckedData;
 export type Recount = {
   runId: string;
   events: number;
@@ -46,10 +48,6 @@ const NO_LEDGER = { clean: 0, fixed: 0, parked: 0, rejected: 0 };
 /** After one of these, an unfinished step was not cut by a kill. Some kinds are newer than EventKind. */
 const STEP_ENDERS = new Set<string>(["parked", "crew-error", "run-end"]);
 const DIVIDER = /^[|\s:-]+$/;
-
-function plural(count: number, one: string, many: string): string {
-  return count === 1 ? one : many;
-}
 
 function spanBetween(first: LoggedEvent | undefined, last: LoggedEvent | undefined): number {
   return first && last ? Date.parse(last.ts) - Date.parse(first.ts) : 0;
@@ -269,19 +267,22 @@ function customersOf(events: LoggedEvent[]): CustomerCount[] {
   );
 }
 
-function isHostileCounts(data: unknown): data is HostileChecks {
-  const { passed, heldForReview } = data as Record<string, unknown>;
-  return typeof passed === "number" && typeof heldForReview === "number";
+/** Only the counts, of either shape: whatever else the event says stays private. */
+function hostileCountsOf(data: unknown): HostileChecks | null {
+  const { passed, blockedAtInput, heldCauses, heldForReview } = data as Record<string, unknown>;
+  if (typeof passed !== "number") return null;
+  if (typeof blockedAtInput === "number" && typeof heldCauses === "number") {
+    return { passed, blockedAtInput, heldCauses };
+  }
+  return typeof heldForReview === "number" ? { passed, heldForReview } : null;
 }
 
-/** The counts of the last hostile-checked event that has both. */
+/** The counts of the last hostile-checked event that has them all. */
 function hostileChecksOf(events: LoggedEvent[]): HostileChecks | null {
-  const found = events
+  const counts = events
     .filter(({ kind }) => (kind as string) === "hostile-checked")
-    .map(({ data }): unknown => data)
-    .findLast((data) => isHostileCounts(data));
-  // Only the two counts: whatever else the event says stays private.
-  return found ? { passed: found.passed, heldForReview: found.heldForReview } : null;
+    .map(({ data }) => hostileCountsOf(data));
+  return counts.findLast((found) => found !== null) ?? null;
 }
 
 export function recountRun(
@@ -357,6 +358,7 @@ function customerText({ customerId, cases, casesWithFindings }: CustomerCount): 
 
 function hostileText(checks: HostileChecks | null): string {
   if (!checks) return "Hostile checks: none in this log.";
+  if ("heldCauses" in checks) return `${hostileSentence(checks)}.`;
   return `Hostile checks: ${checks.passed} passed, ${checks.heldForReview} held for private review.`;
 }
 

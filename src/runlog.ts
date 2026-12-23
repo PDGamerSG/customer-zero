@@ -78,7 +78,10 @@ export type ParkedData = PairData & { reason: string };
 export type AgentWaitingData = { reason: string; minutes: number };
 export type CrewErrorData = { where: string; message: string };
 /** Counts only: nothing about a hostile customer goes into the log. */
-export type HostileCheckedData = { passed: number; heldForReview: number };
+export type HostileCheckedData =
+  | { passed: number; blockedAtInput: number; heldCauses: number }
+  /** Logs written before causes were counted. */
+  | { passed: number; heldForReview: number };
 /** Counts of (case, customer) pairs. */
 export type QueueEmptyData = { rendered: number; open: number; settled: number };
 type OpenData = Record<string, unknown>;

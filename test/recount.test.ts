@@ -273,6 +273,24 @@ test("the hostile counts come from the last hostile-checked event that has both"
   assert.match(renderRecount(without), /^Hostile checks: none in this log\.$/m);
 });
 
+test("counts by cause give the report's own sentence", () => {
+  const counts = { passed: 1140, blockedAtInput: 2, heldCauses: 3 };
+  const events = [
+    unlisted(1, 0, "hostile-checked", { passed: 1, heldForReview: 1 }),
+    unlisted(2, 1, "hostile-checked", { ...counts, detail: "secret" }),
+    unlisted(3, 2, "hostile-checked", { passed: 9, heldCauses: 0 }),
+  ];
+  const report = renderReportMarkdown(
+    buildReportData(events.slice(0, 2), { clean: 0, fixed: 0, parked: 0, rejected: 0 }),
+    buildReportDetails(events.slice(0, 2)),
+  );
+  const sentence = "1142 hostile checks passed, 3 kinds of finding held for private review";
+  const recount = recountOf(events);
+  assert.deepEqual(recount.hostileChecks, counts);
+  assert.ok(report.includes(`\n- ${sentence}\n`));
+  assert.ok(renderRecount(recount).includes(`\n${sentence}.\n`));
+});
+
 test("two pull requests for one item fail when its first customer changed", () => {
   const events = [
     at(1, 0, "pr-opened", { ...hindi, prUrl: "pr/1" }),

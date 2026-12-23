@@ -69,7 +69,7 @@ export function hasWaiting(night: Night): boolean {
 
 /** No agent can help: the app's own rule is what refuses the name. */
 function logRejected({ log }: CrewDeps, item: WorkItem) {
-  const reason = `the app's own input rule refuses this customer's real name (field ${item.field ?? "none"})`;
+  const reason = "the app's own input rule refuses this customer's real name";
   const [file = item.caller, line] = item.caller.split(":");
   const ruling = { verdict: "needs-person", file, line: Number(line ?? 0), reason, sessionId: null };
   log.event("verdict", { ...pairOf(item), ...ruling });
@@ -227,8 +227,9 @@ function scanSafely({ deps, catalogue }: Night): void {
 async function checkHostile({ deps }: Night, lines: TargetLine[]): Promise<void> {
   const hostile = inspectHostile(lines);
   await writePrivateFindings(deps.stateDir, hostile.findings);
-  const passed = hostile.passed + hostile.blockedAtInput;
-  deps.log.event("hostile-checked", { passed, heldForReview: hostile.findings.length });
+  const { passed, blockedAtInput, findings } = hostile;
+  const heldCauses = new Set(findings.map(({ rule, field }) => JSON.stringify([rule, field]))).size;
+  deps.log.event("hostile-checked", { passed, blockedAtInput, heldCauses });
 }
 
 /** An item without customers has no pairs to filter, so its own row takes it off the queue. */
