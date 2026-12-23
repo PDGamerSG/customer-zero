@@ -1,12 +1,23 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { openSteps, readNightEvents, readRun } from "../src/ops/run-files.ts";
+import { readNightEvents, readRun, runningStep } from "../src/ops/run-files.ts";
 import {
+  checkedPaths,
   createSupervisor,
   keepAwake,
   parseOptions,
@@ -19,6 +30,7 @@ import {
   type Host,
   type SupervisorOptions,
 } from "../src/ops/supervisor.ts";
+import type { LoggedEvent } from "../src/runlog.ts";
 
 const root = mkdtempSync(join(tmpdir(), "supervisor-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -44,9 +56,10 @@ let worlds = 0;
 function createWorld(overrides: Partial<SupervisorOptions> = {}) {
   worlds += 1;
   const paths = { stateDir: join(root, `${worlds}`, "state"), runsDir: join(root, `${worlds}`, "runs") };
-  const runDir = join(paths.runsDir, RUN_ID);
+  const runDir = (runId: string) => join(paths.runsDir, runId);
+  const journalOf = (runId: string) => join(runDir(runId), "supervisor.jsonl");
   mkdirSync(paths.stateDir, { recursive: true });
-  mkdirSync(runDir, { recursive: true });
+  mkdirSync(runDir(RUN_ID), { recursive: true });
 
   let now = START;
   let seq = 0;
@@ -67,22 +80,24 @@ function createWorld(overrides: Partial<SupervisorOptions> = {}) {
       timers.push({ at: START + ms, run });
     },
     writeRun(fields: object = {}) {
-      const run = { runId: RUN_ID, startedAt: new Date(START).toISOString(), finished: false, ...fields };
+      const run = { runId: RUN_ID, pid: 1, startedAt: new Date(START).toISOString(), status: "running", ...fields };
       writeFileSync(join(paths.stateDir, "run.json"), JSON.stringify(run));
     },
-    log(kind: string, data: object) {
+    log(kind: string, data: object = {}, runId = RUN_ID) {
       seq += 1;
-      const line = { ts: new Date(now).toISOString(), runId: RUN_ID, seq, kind, data };
-      appendFileSync(join(runDir, "night.jsonl"), `${JSON.stringify(line)}\n`);
+      const line = { ts: new Date(now).toISOString(), runId, seq, kind, data };
+      mkdirSync(runDir(runId), { recursive: true });
+      appendFileSync(join(runDir(runId), "night.jsonl"), `${JSON.stringify(line)}\n`);
     },
     step(kind: "step-start" | "step-done", stepId = "fix", itemId = "item-1") {
       world.log(kind, { itemId, stepId, epochId: "e1" });
     },
-    journal: () => linesOf(join(runDir, "supervisor.jsonl")),
-    journalPath: join(runDir, "supervisor.jsonl"),
-    kinds: () => world.journal().map((line) => line.kind),
+    journal: (runId = RUN_ID) => linesOf(journalOf(runId)),
+    journalPath: journalOf(RUN_ID),
+    kinds: (runId = RUN_ID) => world.journal(runId).map((line) => line.kind),
+    pulled: () => world.journal().filter(({ kind }) => kind === "plug-pulled"),
     supervisor() {
-      const options = { plugAfterMin: null, plugStep: "fix", restartWaitSec: 30, driverArgs: [], ...overrides };
+      const options = { ...parseOptions([]), ...overrides };
       return createSupervisor(options, paths, {
         spawnDriver() {
           let finish: (exit: DriverExit) => void = () => {};
@@ -133,25 +148,25 @@ test("a driver that ends the night is not started again", async () => {
   const world = createWorld();
   world.onStart = (driver) => {
     world.writeRun();
-    world.at(3 * SEC, () => {
-      world.writeRun({ finished: true });
-      driver.end({ code: 0 });
-    });
+    world.at(3 * SEC, () => driver.end({ code: 0 }));
   };
   assert.equal(await world.supervisor().run(), 0);
   assert.equal(world.drivers.length, 1);
-  assert.deepEqual(world.kinds(), ["driver-start", "driver-exit"]);
-  const [start, exit] = world.journal();
+  assert.deepEqual(world.kinds(), ["driver-start", "plug-off", "driver-exit"]);
+  const [start, , exit] = world.journal();
   assert.deepEqual([start?.["pid"], start?.["restart"]], [100, 0]);
   assert.deepEqual([exit?.["code"], exit?.["signal"]], [0, null]);
 });
 
 test("a crashed driver is started again after the wait", async () => {
   const world = createWorld({ restartWaitSec: 7 });
-  world.writeRun();
-  world.onStart = (driver, index) => driver.end(index === 0 ? { code: 1 } : { code: 0 });
+  world.onStart = (driver, index) => {
+    world.writeRun();
+    driver.end(index === 0 ? { code: 1 } : { code: 0 });
+  };
   assert.equal(await world.supervisor().run(), 0);
   assert.deepEqual(world.waits, [7 * SEC]);
+  assert.equal(world.kinds().filter((kind) => kind === "plug-off").length, 1);
   assert.deepEqual(world.journal().filter(({ kind }) => kind === "driver-start").map((line) => line["restart"]), [0, 1]);
 });
 
@@ -166,8 +181,10 @@ for (const code of [2, 75]) {
 
 test("gives up after 20 restarts", async () => {
   const world = createWorld({ restartWaitSec: 1 });
-  world.writeRun();
-  world.onStart = (driver) => driver.end({ signal: "SIGSEGV" });
+  world.onStart = (driver) => {
+    world.writeRun();
+    driver.end({ signal: "SIGSEGV" });
+  };
   assert.equal(await world.supervisor().run(), 1);
   assert.equal(world.drivers.length, 21);
   assert.equal(world.journal().at(-1)?.kind, "gave-up");
@@ -181,9 +198,9 @@ for (const [label, exit, expected] of [
 ] as const) {
   test(`SIGTERM is passed on, and a driver ending with ${label} is not restarted`, async () => {
     const world = createWorld();
-    world.writeRun();
     const supervisor = world.supervisor();
     world.onStart = (driver) => {
+      world.writeRun();
       driver.kill = (signal) => {
         driver.kills.push(signal);
         world.at(world.elapsed() + 3 * SEC, () => driver.end(exit));
@@ -221,12 +238,14 @@ test("pulls the plug only once the run is old enough", async () => {
     "driver-start",
     "driver-exit",
   ]);
+  assert.deepEqual(world.waits, []);
+  assert.deepEqual(world.said, ["pulling the plug on pid 100 during step fix; the driver starts again at once"]);
   const [, planned, pulled] = world.journal();
   assert.equal(Date.parse(pulled?.ts ?? "") - START, 2 * MIN);
-  assert.deepEqual(planned?.["options"], { plugAfterMin: 2, plugStep: "fix", restartWaitSec: 30, driverArgs: [] });
+  assert.deepEqual(planned?.["options"], { plugAfterMin: 2, plugStep: "fix", plugFallbackMin: 40, restartWaitSec: 30 });
   assert.deepEqual(
-    [pulled?.["pid"], pulled?.["itemId"], pulled?.["stepId"], pulled?.["runningForSec"]],
-    [100, "item-1", "fix", 115],
+    [pulled?.["pid"], pulled?.["itemId"], pulled?.["stepId"], pulled?.["runningForSec"], pulled?.["fallback"]],
+    [100, "item-1", "fix", 115, false],
   );
 });
 
@@ -242,7 +261,7 @@ test("does not pull the plug when the step ended in the meantime, and takes a la
   world.at(3 * MIN, () => world.step("step-start", "prove"));
   world.at(4 * MIN, () => world.step("step-start", "fix", "item-2"));
   assert.equal(await world.supervisor().run(), 0);
-  const pulled = world.journal().filter(({ kind }) => kind === "plug-pulled");
+  const pulled = world.pulled();
   assert.deepEqual(pulled.map((line) => [line["itemId"], line["runningForSec"]]), [["item-2", 20]]);
 });
 
@@ -264,17 +283,89 @@ test("a step left open by a dead driver is not a running one", async () => {
   const world = createWorld({ plugAfterMin: 0 });
   world.writeRun();
   world.step("step-start");
-  world.onStart = (driver) => world.at(2 * MIN, () => driver.end({ code: 0 }));
+  world.onStart = (driver) => {
+    world.log("verdict");
+    world.at(2 * MIN, () => driver.end({ code: 0 }));
+  };
+  assert.equal(await world.supervisor().run(), 0);
+  assert.deepEqual(world.kinds(), ["driver-start", "plug-planned", "driver-exit"]);
+  assert.deepEqual(world.drivers[0]?.kills, []);
+});
+
+test("writes nothing for a night whose log does not grow", async () => {
+  const world = createWorld({ plugAfterMin: 0 });
+  world.writeRun({ status: "done" });
+  world.log("run-end");
+  world.onStart = (driver) => world.at(3 * SEC, () => driver.end({ code: 0 }));
+  assert.equal(await world.supervisor().run(), 0);
+  assert.equal(existsSync(world.journalPath), false);
+});
+
+test("leaves the folder of an old night alone and writes into the new one", async () => {
+  const world = createWorld();
+  world.writeRun({ runId: "old" });
+  world.log("run-end", {}, "old");
+  world.onStart = (driver) => {
+    world.at(3 * SEC, () => world.writeRun());
+    world.at(5 * SEC, () => driver.end({ code: 0 }));
+  };
+  assert.equal(await world.supervisor().run(), 0);
+  assert.deepEqual(readdirSync(join(world.paths.runsDir, "old")), ["night.jsonl"]);
+  assert.deepEqual(world.kinds(), ["driver-start", "plug-off", "driver-exit"]);
+});
+
+test("a new supervisor takes an unfinished night once the driver resumes it", async () => {
+  const world = createWorld({ plugAfterMin: 0 });
+  world.writeRun();
+  world.step("step-start");
+  world.onStart = (driver) => {
+    world.at(3 * SEC, () => world.log("run-resume"));
+    world.at(4 * SEC, () => world.step("step-start", "fix", "item-2"));
+    world.at(MIN, () => driver.end({ code: 0 }));
+    if (world.drivers.length > 1) driver.end({ code: 0 });
+  };
+  assert.equal(await world.supervisor().run(), 0);
+  assert.deepEqual(world.kinds().slice(0, 3), ["driver-start", "plug-planned", "plug-pulled"]);
+  assert.equal(world.pulled()[0]?.["itemId"], "item-2");
+});
+
+test("writes nothing into the run of a driver that holds the lock", async () => {
+  const world = createWorld();
+  world.onStart = (driver) => {
+    world.writeRun();
+    driver.end({ code: 75 });
+  };
+  assert.equal(await world.supervisor().run(), 75);
+  assert.equal(existsSync(world.journalPath), false);
+});
+
+test("a failed fix is not the running step once another item is judged", async () => {
+  const world = createPlugWorld(1);
+  world.at(30 * SEC, () => world.step("step-start", "judge", "item-2"));
   assert.equal(await world.supervisor().run(), 0);
   assert.deepEqual(world.drivers[0]?.kills, []);
 });
 
-test("leaves the log of an earlier, finished night alone", async () => {
-  const world = createWorld({ plugAfterMin: 0 });
-  world.writeRun({ finished: true });
-  world.onStart = (driver) => driver.end({ code: 0 });
+test("takes whatever step is running after the fallback time", async () => {
+  const world = createWorld({ plugAfterMin: 1, plugFallbackMin: 2 });
+  world.onStart = (driver, index) => {
+    if (index > 0) return driver.end({ code: 0 });
+    world.writeRun();
+    world.at(5 * SEC, () => world.step("step-start", "judge"));
+  };
   assert.equal(await world.supervisor().run(), 0);
-  assert.throws(() => world.journal(), /ENOENT/);
+  const [pulled] = world.pulled();
+  assert.deepEqual([pulled?.["stepId"], pulled?.["fallback"]], ["judge", true]);
+  assert.equal(Date.parse(pulled?.ts ?? "") - START, 3 * MIN);
+});
+
+test("a fix that comes before the fallback time is taken without it", async () => {
+  const world = createPlugWorld(1);
+  world.at(30 * SEC, () => world.step("step-start", "judge"));
+  world.at(2 * MIN, () => world.step("step-start", "fix", "item-2"));
+  assert.equal(await world.supervisor().run(), 0);
+  const [pulled] = world.pulled();
+  assert.deepEqual([pulled?.["stepId"], pulled?.["fallback"], pulled?.["runningForSec"]], ["fix", false, 20]);
 });
 
 test("goes on when the night log cannot be read", async () => {
@@ -291,8 +382,12 @@ test("goes on when the night log cannot be read", async () => {
 test("a night log broken before the start is reported once", async () => {
   const world = createWorld({ plugAfterMin: 0 });
   world.writeRun();
-  writeFileSync(join(world.paths.runsDir, RUN_ID, "night.jsonl"), "not an event\n");
-  world.onStart = (driver) => world.at(3 * SEC, () => driver.end({ code: 0 }));
+  const log = join(world.paths.runsDir, RUN_ID, "night.jsonl");
+  writeFileSync(log, "not an event\n");
+  world.onStart = (driver) => {
+    appendFileSync(log, "nor this\n");
+    world.at(3 * SEC, () => driver.end({ code: 0 }));
+  };
   assert.equal(await world.supervisor().run(), 0);
   assert.equal(world.said.length, 1);
 });
@@ -310,30 +405,40 @@ test("reads run.json only when it can be used", () => {
     writeFileSync(path, text);
     assert.equal(readRun(path), null, text);
   }
-  writeFileSync(path, '{"runId":"a","startedAt":5,"finished":false}');
-  assert.deepEqual(readRun(path), { runId: "a", startedAtMs: 5, finished: false });
+  for (const extra of ["", ',"pid":"x","status":7,"finished":true,"more":{}']) {
+    writeFileSync(path, `{"runId":"a","startedAt":5${extra}}`);
+    assert.deepEqual(readRun(path), { runId: "a", startedAtMs: 5 });
+  }
   assert.throws(() => readRun(root), /EISDIR/);
   assert.throws(() => readNightEvents(root), /EISDIR/);
 });
 
-test("a parked item has no running step", () => {
-  const path = join(root, "parked.jsonl");
-  const line = (seq: number, kind: string) =>
-    JSON.stringify({ ts: new Date(START).toISOString(), runId: "r", seq, kind, data: { itemId: "i", stepId: "fix" } });
-  writeFileSync(path, `${line(1, "step-start")}\n${line(2, "parked")}\n`);
-  assert.deepEqual(openSteps(readNightEvents(path)), []);
+test("only the newest step runs, until it is done or cut off", () => {
+  const data = { itemId: "i", stepId: "fix", epochId: "e" };
+  const event = (kind: string, fields: object = data) =>
+    ({ ts: new Date(START).toISOString(), kind, data: fields }) as unknown as LoggedEvent;
+  const fix = event("step-start");
+  for (const kind of ["step-done", "parked", "crew-error", "run-end", "run-resume"]) {
+    assert.equal(runningStep([fix, event(kind)]), null, kind);
+  }
+  const judge = event("step-start", { itemId: "j", stepId: "judge", epochId: "e" });
+  assert.equal(runningStep([fix, judge])?.stepId, "judge");
+  assert.equal(runningStep([fix, judge, event("step-done", { itemId: "j", stepId: "judge", epochId: "e" })]), null);
+  assert.equal(runningStep([fix, event("step-done", { ...data, epochId: "older" })])?.stepId, "fix");
 });
 
 test("parses its own options and leaves the rest to the driver", () => {
-  assert.deepEqual(parseOptions([]), { plugAfterMin: null, plugStep: "fix", restartWaitSec: 30, driverArgs: [] });
-  const argv = ["--plug-after", "90", "--plug-step", "judge", "--restart-wait", "5", "--", "--state", "s", "--x"];
-  assert.deepEqual(parseOptions(argv), {
+  const usual = { plugAfterMin: null, plugStep: "fix", plugFallbackMin: 40, restartWaitSec: 30, driverArgs: [] };
+  assert.deepEqual(parseOptions([]), usual);
+  const own = ["--plug-after", "90", "--plug-step", "judge", "--plug-fallback", "0", "--restart-wait", "5"];
+  assert.deepEqual(parseOptions([...own, "--", "--state", "s", "--x"]), {
     plugAfterMin: 90,
     plugStep: "judge",
+    plugFallbackMin: 0,
     restartWaitSec: 5,
     driverArgs: ["--state", "s", "--x"],
   });
-  for (const bad of [["--plug-after", "soon"], ["--restart-wait", ""], ["--restart-wait=-1"], ["--odd"], ["odd"]]) {
+  for (const bad of [["--plug-after", "soon"], ["--plug-fallback", "x"], ["--restart-wait", ""], ["--restart-wait=-1"], ["--odd"], ["odd"]]) {
     assert.throws(() => parseOptions(bad), bad.join(" "));
   }
   assert.deepEqual(pathsOf([]), { stateDir: ".state", runsDir: "runs" });
@@ -342,6 +447,7 @@ test("parses its own options and leaves the rest to the driver", () => {
 
 const quietHost = (said: string[]): Host => ({
   driverScript: "",
+  roots: [tmpdir()],
   platform: "linux",
   pid: process.pid,
   spawn,
@@ -358,6 +464,27 @@ test("the command line program runs the driver and stops listening for signals",
   const argv = ["--", "--state", join(root, "cli"), "--runs", join(root, "cli-runs")];
   assert.equal(await superviseCli(argv, host), 2);
   assert.equal((host.signals as EventEmitter).listenerCount("SIGTERM"), 0);
+});
+
+test("gives the real paths of folders inside the roots", () => {
+  const paths = { stateDir: join(root, "a"), runsDir: join(root, "b") };
+  const real = realpathSync(root);
+  assert.deepEqual(checkedPaths(paths, [tmpdir()]), { stateDir: join(real, "a"), runsDir: join(real, "b") });
+});
+
+for (const name of ["--state", "--runs"]) {
+  test(`a ${name} folder outside the roots ends the program before the driver starts`, async () => {
+    const said: string[] = [];
+    const host = { ...quietHost(said), spawn: () => assert.fail("nothing may be started") };
+    assert.equal(await superviseCli(["--", name, "/etc/night"], host), 2);
+    assert.match(said[0] ?? "", /outside the allowed folders/);
+  });
+}
+
+test("the program itself refuses a folder outside its roots", async () => {
+  const argv = ["src/supervise.ts", "--", "--state", "/etc/night"];
+  const child = spawn(process.execPath, argv, { cwd: projectDir, stdio: "ignore" });
+  assert.equal(await new Promise((resolve) => child.once("close", resolve)), 2);
 });
 
 test("a wrong option of the supervisor ends it with 2", async () => {
@@ -393,7 +520,7 @@ test("keeps a Mac awake, and says once when it cannot", async () => {
     };
     keepAwake({ platform: "darwin", pid: 42, spawn: missing, say });
   });
-  assert.deepEqual(calls, [["caffeinate", "-dims", "-w", "42"]]);
+  assert.deepEqual(calls, [["/usr/bin/caffeinate", "-dims", "-w", "42"]]);
   assert.equal(said.length, 1);
 });
 
@@ -405,18 +532,30 @@ test("a sleep ends early when aborted, and passes on other errors", async () => 
   await assert.rejects(sleepUnlessAborted(1, {} as AbortSignal));
 });
 
+/** True when a process group has this id, so the process with it leads one. */
+function hasGroup(pid: number): boolean {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== "ESRCH";
+  }
+}
+
 test("a killed driver is started again and the night is written down", { timeout: 60_000 }, async () => {
   const paths = { stateDir: join(root, "real", "state"), runsDir: join(root, "real", "runs") };
   const args = ["--state", paths.stateDir, "--runs", paths.runsDir];
   const children: Driver[] = [];
+  const leaders: boolean[] = [];
   after(() => children.forEach((child) => child.kill("SIGKILL")));
   const supervisor = createSupervisor(
-    { plugAfterMin: 0, plugStep: "fix", restartWaitSec: 0, driverArgs: args },
+    { ...parseOptions(["--plug-after", "0", "--", ...args]), restartWaitSec: 0 },
     paths,
     {
       spawnDriver() {
         const child = spawnDriver(spawn, join(projectDir, "test/fixtures/night-child.ts"), args, assert.fail);
         children.push(child);
+        leaders.push(hasGroup(child.pid as number));
         return child;
       },
       // A minute ahead, so the fix has run long enough as soon as it starts.
@@ -432,4 +571,7 @@ test("a killed driver is started again and the night is written down", { timeout
     ["driver-start", "plug-planned", "plug-pulled", "driver-exit", "driver-start", "driver-exit"],
   );
   assert.deepEqual([lines[3]?.["signal"], lines[5]?.["code"]], ["SIGKILL", 0]);
+  assert.ok(Date.parse(lines[4]?.ts ?? "") >= Date.parse(lines[2]?.ts ?? ""));
+  assert.deepEqual(leaders, [true, true]);
+  assert.ok(!readFileSync(join(paths.runsDir, "real-night", "supervisor.jsonl"), "utf8").includes(root));
 });

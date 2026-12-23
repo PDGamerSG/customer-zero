@@ -1,15 +1,17 @@
 import type { ChildProcess, SpawnOptions } from "node:child_process";
 import type { EventEmitter } from "node:events";
 import { constants } from "node:os";
-import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { openJournal, openSteps, readNightEvents, readRun, type Journal, type NightRun } from "./run-files.ts";
+import { pathInside } from "../safe-path.ts";
+import { createRunWatch, type Opening, type Paths } from "./run-watch.ts";
 
 export type SupervisorOptions = {
   /** Null when no kill is planned. */
   plugAfterMin: number | null;
   plugStep: string;
+  /** How long to wait for `plugStep` before any step will do. */
+  plugFallbackMin: number;
   restartWaitSec: number;
   driverArgs: string[];
 };
@@ -26,7 +28,6 @@ export type SupervisorDeps = {
   sleep: Sleep;
   say(message: string): void;
 };
-export type Paths = { stateDir: string; runsDir: string };
 export type Supervisor = {
   /** Resolves with the exit code of the supervisor. */
   run(): Promise<number>;
@@ -35,6 +36,8 @@ export type Supervisor = {
 export type Spawn = (file: string, args: string[], options: SpawnOptions) => ChildProcess;
 export type Host = {
   driverScript: string;
+  /** The folders that `--state` and `--runs` may lie in. */
+  roots: string[];
   platform: NodeJS.Platform;
   pid: number;
   spawn: Spawn;
@@ -46,8 +49,10 @@ export type Host = {
 
 const MAX_RESTARTS = 20;
 const POLL_MS = 1000;
+const MIN_MS = 60_000;
 const PLUG_MIN_RUNNING_MS = 20_000;
-const FINAL_CODES = [0, 2, 75];
+const LOCKED_CODE = 75;
+const FINAL_CODES = [0, 2, LOCKED_CODE];
 const STOP_SIGNALS = ["SIGTERM", "SIGINT"] as const;
 
 function amount(name: string, text: string): number {
@@ -67,6 +72,7 @@ export function parseOptions(argv: string[]): SupervisorOptions {
     options: {
       "plug-after": { type: "string" },
       "plug-step": { type: "string", default: "fix" },
+      "plug-fallback": { type: "string", default: "40" },
       "restart-wait": { type: "string", default: "30" },
     },
   });
@@ -74,6 +80,7 @@ export function parseOptions(argv: string[]): SupervisorOptions {
   return {
     plugAfterMin: after === undefined ? null : amount("plug-after", after),
     plugStep: values["plug-step"],
+    plugFallbackMin: amount("plug-fallback", values["plug-fallback"]),
     restartWaitSec: amount("restart-wait", values["restart-wait"]),
     driverArgs: split === -1 ? [] : argv.slice(split + 1),
   };
@@ -97,82 +104,50 @@ export function pathsOf(driverArgs: string[]): Paths {
   };
 }
 
+/** The real paths of the two folders; throws for one outside the roots. */
+export function checkedPaths({ stateDir, runsDir }: Paths, roots: string[]): Paths {
+  return { stateDir: pathInside(stateDir, roots), runsDir: pathInside(runsDir, roots) };
+}
+
+/** What the journal of a run says about the planned kill. No driver argument: the file is published. */
+function openingOf({ plugAfterMin, plugStep, plugFallbackMin, restartWaitSec }: SupervisorOptions): Opening {
+  if (plugAfterMin === null) return { kind: "plug-off", fields: {} };
+  return { kind: "plug-planned", fields: { options: { plugAfterMin, plugStep, plugFallbackMin, restartWaitSec } } };
+}
+
 export function createSupervisor(options: SupervisorOptions, paths: Paths, deps: SupervisorDeps): Supervisor {
-  const runFile = join(paths.stateDir, "run.json");
-  const nightLog = (runId: string) => join(paths.runsDir, runId, "night.jsonl");
+  const watch = createRunWatch(paths, openingOf(options), deps);
   const stopping = new AbortController();
   let stopSignal: NodeJS.Signals | null = null;
   let driver: Driver | null = null;
-  let journal: Journal | null = null;
-  let journalRunId = "";
-  /** Lines from before the run id was known. */
-  const waiting: { ts: string; kind: string }[] = [];
-  const before = readRun(runFile);
-  /** A night that was over before this supervisor started. */
-  const oldRunId = before?.finished ? before.runId : null;
 
-  const entry = (kind: string, fields: object) => ({ ts: new Date(deps.now()).toISOString(), kind, ...fields });
-
-  function record(kind: string, fields: object): void {
-    if (journal) journal.add(entry(kind, fields));
-    else waiting.push(entry(kind, fields));
-  }
-
-  /** The current run; on first sight of it, its journal is opened. */
-  function look(): NightRun | null {
-    const run = readRun(runFile);
-    if (!run || run.runId === oldRunId) return null;
-    if (run.runId === journalRunId) return run;
-    journalRunId = run.runId;
-    journal = openJournal(join(paths.runsDir, run.runId, "supervisor.jsonl"));
-    for (const line of waiting.splice(0)) journal.add(line);
-    if (options.plugAfterMin !== null && !journal.has("plug-planned")) record("plug-planned", { options });
-    return run;
-  }
-
-  let complained = false;
-
-  /** A log that cannot be read must not leave the night without a supervisor. */
-  function nightEvents(runId: string) {
-    try {
-      return readNightEvents(nightLog(runId));
-    } catch (error) {
-      if (!complained) deps.say(`cannot look for the planned kill: ${String(error)}`);
-      complained = true;
-      return [];
-    }
-  }
-
-  /** How far the night log went before this driver started; older steps died with their driver. */
-  function logMark(): { runId: string; line: number } {
-    const run = look();
-    if (!run) return { runId: "", line: 0 };
-    return { runId: run.runId, line: nightEvents(run.runId).at(-1)?.line ?? 0 };
-  }
-
-  function maybePlug(child: Driver, mark: { runId: string; line: number }): void {
-    const run = look();
-    const { plugAfterMin, plugStep } = options;
-    if (plugAfterMin === null || !run || journal?.has("plug-pulled")) return;
+  /** True when the planned kill was made now. */
+  function maybePlug(child: Driver): boolean {
+    const { plugAfterMin, plugStep, plugFallbackMin } = options;
+    const startedAtMs = watch.startedAtMs();
+    if (plugAfterMin === null || startedAtMs === null || watch.has("plug-pulled")) return false;
     const now = deps.now();
-    if (now - run.startedAtMs < plugAfterMin * 60_000) return;
-    const after = mark.runId === run.runId ? mark.line : 0;
-    const events = nightEvents(run.runId).filter((event) => event.line > after);
-    const step = openSteps(events).find(
-      ({ stepId, sinceMs }) => stepId === plugStep && now - sinceMs >= PLUG_MIN_RUNNING_MS,
-    );
-    if (!step) return;
+    const age = now - startedAtMs;
+    if (age < plugAfterMin * MIN_MS) return false;
+    const step = watch.runningStep();
+    if (!step || now - step.sinceMs < PLUG_MIN_RUNNING_MS) return false;
+    const fallback = step.stepId !== plugStep;
+    if (fallback && age < (plugAfterMin + plugFallbackMin) * MIN_MS) return false;
     const { itemId, stepId, sinceMs } = step;
+    const runningForSec = Math.floor((now - sinceMs) / 1000);
     // Written first: a supervisor that dies here must not pull a second time.
-    record("plug-pulled", { pid: child.pid, itemId, stepId, runningForSec: Math.floor((now - sinceMs) / 1000) });
+    watch.record("plug-pulled", { pid: child.pid, itemId, stepId, runningForSec, fallback });
+    deps.say(`pulling the plug on pid ${child.pid} during step ${stepId}; the driver starts again at once`);
     child.kill("SIGKILL");
+    return true;
   }
 
-  async function drive(restart: number): Promise<DriverExit> {
-    const mark = logMark();
+  async function drive(restart: number): Promise<DriverExit & { plugged: boolean }> {
+    watch.beforeDriver();
     const child = deps.spawnDriver();
     driver = child;
-    record("driver-start", { pid: child.pid, restart });
+    watch.record("driver-start", { pid: child.pid, restart });
+    let plugged = false;
     const over = new AbortController();
     let exit: DriverExit | undefined;
     const exited = child.exited.then((result) => {
@@ -181,12 +156,15 @@ export function createSupervisor(options: SupervisorOptions, paths: Paths, deps:
     });
     while (!exit) {
       await Promise.race([exited, deps.sleep(POLL_MS, over.signal)]);
-      if (!exit && !stopSignal) maybePlug(child, mark);
+      if (exit) break;
+      watch.look();
+      if (!stopSignal && maybePlug(child)) plugged = true;
     }
     driver = null;
-    look();
-    record("driver-exit", { pid: child.pid, code: exit.code, signal: exit.signal });
-    return exit;
+    // A driver that found the lock taken has no run: what shows is another driver's.
+    if (exit.code !== LOCKED_CODE) watch.look();
+    watch.record("driver-exit", { pid: child.pid, code: exit.code, signal: exit.signal });
+    return { ...exit, plugged };
   }
 
   const stoppedCode = (signal: NodeJS.Signals) => 128 + constants.signals[signal];
@@ -194,15 +172,16 @@ export function createSupervisor(options: SupervisorOptions, paths: Paths, deps:
   return {
     async run() {
       for (let restart = 0; restart <= MAX_RESTARTS; restart += 1) {
-        const { code } = await drive(restart);
+        const { code, plugged } = await drive(restart);
         if (code !== null && (FINAL_CODES.includes(code) || stopSignal)) return code;
-        if (!stopSignal && restart < MAX_RESTARTS) {
+        // The wait is for crashes, not for the planned kill.
+        if (!plugged && !stopSignal && restart < MAX_RESTARTS) {
           deps.say(`the driver died, starting it again in ${options.restartWaitSec} seconds`);
           await deps.sleep(options.restartWaitSec * 1000, stopping.signal);
         }
         if (stopSignal) return stoppedCode(stopSignal);
       }
-      record("gave-up", { restarts: MAX_RESTARTS });
+      watch.record("gave-up", { restarts: MAX_RESTARTS });
       deps.say(`gave up after ${MAX_RESTARTS} restarts`);
       return 1;
     },
@@ -222,9 +201,12 @@ export async function sleepUnlessAborted(ms: number, abort: AbortSignal): Promis
   }
 }
 
-/** The driver as a child that writes to the same terminal. */
+/**
+ * The driver as a child that writes to the same terminal. It leads its own process group,
+ * so a Ctrl-C reaches it once, from the supervisor.
+ */
 export function spawnDriver(spawn: Spawn, script: string, args: string[], say: (message: string) => void): Driver {
-  const child = spawn(process.execPath, [script, ...args], { stdio: "inherit" });
+  const child = spawn(process.execPath, [script, ...args], { detached: true, stdio: ["ignore", "inherit", "inherit"] });
   const exited = new Promise<DriverExit>((resolve) => {
     child.once("exit", (code, signal) => resolve({ code, signal }));
     child.on("error", (error) => {
@@ -242,7 +224,7 @@ export function spawnDriver(spawn: Spawn, script: string, args: string[], say: (
 /** On macOS, holds off sleep until the process `pid` is gone. */
 export function keepAwake({ platform, pid, spawn, say }: Pick<Host, "platform" | "pid" | "spawn" | "say">): void {
   if (platform !== "darwin") return;
-  const child = spawn("caffeinate", ["-dims", "-w", String(pid)], { stdio: "ignore" });
+  const child = spawn("/usr/bin/caffeinate", ["-dims", "-w", String(pid)], { stdio: "ignore" });
   child.once("error", (error) => say(`cannot keep the machine awake: ${error.message}`));
   child.unref();
 }
@@ -250,14 +232,16 @@ export function keepAwake({ platform, pid, spawn, say }: Pick<Host, "platform" |
 /** The whole command line program; resolves with its exit code. */
 export async function superviseCli(argv: string[], host: Host): Promise<number> {
   let options: SupervisorOptions;
+  let paths: Paths;
   try {
     options = parseOptions(argv);
+    paths = checkedPaths(pathsOf(options.driverArgs), host.roots);
   } catch (error) {
     host.say((error as Error).message);
     return 2;
   }
   keepAwake(host);
-  const supervisor = createSupervisor(options, pathsOf(options.driverArgs), {
+  const supervisor = createSupervisor(options, paths, {
     spawnDriver: () => spawnDriver(host.spawn, host.driverScript, options.driverArgs, host.say),
     now: host.now,
     sleep: host.sleep,

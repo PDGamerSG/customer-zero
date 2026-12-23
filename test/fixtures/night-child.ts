@@ -1,6 +1,6 @@
 // A stand-in night driver for the supervisor test: `night-child.ts --state <dir> --runs <dir>`.
 // The first start runs a fix that never ends; the second one finishes the night.
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { createRunLog } from "../../src/runlog.ts";
@@ -10,7 +10,10 @@ const stateDir = values.state ?? "";
 const runDir = join(values.runs ?? "", "real-night");
 const runFile = join(stateDir, "run.json");
 const resumed = existsSync(runFile);
-const run = { runId: "real-night", startedAt: new Date().toISOString(), deadline: null, finished: resumed };
+const startedAt = resumed
+  ? (JSON.parse(readFileSync(runFile, "utf8")) as { startedAt: string }).startedAt
+  : new Date().toISOString();
+const run = { runId: "real-night", pid: process.pid, startedAt, status: "running" };
 
 mkdirSync(stateDir, { recursive: true });
 writeFileSync(runFile, JSON.stringify(run));
@@ -18,6 +21,7 @@ writeFileSync(runFile, JSON.stringify(run));
 const log = createRunLog(runDir, "night");
 
 if (resumed) {
+  log.event("run-resume", {});
   log.event("run-end", {});
 } else {
   log.event("step-start", { itemId: "item-1", stepId: "fix", epochId: "epoch-1" });
