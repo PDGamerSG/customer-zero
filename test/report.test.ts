@@ -104,6 +104,18 @@ Clean pairs: 1
   );
 });
 
+test("shows the last hostile check and the crew's errors", () => {
+  const events = [
+    at(1, 0, "hostile-checked", { passed: 1, heldForReview: 9 }),
+    at(2, 1, "crew-error", { where: "pass", message: "no network" }),
+    at(3, 2, "hostile-checked", { passed: 4, heldForReview: 2 }),
+  ];
+  const text = report(events);
+  assert.match(text, /\n- 4 hostile checks passed, 2 held for private review\n/);
+  assert.match(text, /\| 2 \| Crew error \| pass: no network \|/);
+  assert.equal(report([]).includes("hostile checks"), false);
+});
+
 test("what the Judge cost is money spent", () => {
   const verdict = { ...hindi, verdict: "deliberate", file: "a", line: 1, reason: "r", sessionId: null };
   const events = [at(1, 0, "verdict", { ...verdict, cost_usd: 0.125 }), at(2, 1, "verdict", verdict)];

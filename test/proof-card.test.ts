@@ -68,8 +68,8 @@ waiting at commit abc
   );
 });
 
-test("says when cost and sessions are unknown and the gate was skipped", () => {
-  const card = renderProofCard({ ...data, costUsd: null, sessions: [], gate: "skipped" });
-  assert.match(card, /not checked \(gate not required\) at commit abc/);
+test("a passed gate claims no new issues, and says when cost and sessions are unknown", () => {
+  const card = renderProofCard({ ...data, costUsd: null, sessions: [], gate: "passed" });
+  assert.match(card, /\npassed, no new issues on this pull request, at commit abc\n/);
   assert.match(card, /Agent sessions: none recorded\n- Cost: unknown\n$/);
 });

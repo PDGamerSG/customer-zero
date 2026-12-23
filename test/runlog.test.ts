@@ -45,6 +45,13 @@ for (const [label, fragment] of [
   });
 }
 
+test("writes to the file name it is given", () => {
+  const log = createRunLog(join(dir, "named"), "night-2", "night.jsonl");
+  log.event("agent-waiting", { reason: "quota", minutes: 10 });
+  assert.equal(log.path, join(dir, "named", "night.jsonl"));
+  assert.equal(readRunLog(log.path).events[0]?.runId, "night-2");
+});
+
 test("reads back step, case and item events", () => {
   const log = createRunLog(dir, "crew");
   const checked = { caseId: "c1", pairs: 4, settled: 3, findings: 1 };

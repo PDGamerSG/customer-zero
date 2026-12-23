@@ -2,7 +2,7 @@ import { collapseWhitespace } from "../echo/window.ts";
 import { escapeCell } from "../markdown.ts";
 import type { CheckLine, Spend } from "./types.ts";
 
-export type GateState = "waiting" | "passed" | "failed" | "skipped";
+export type GateState = "waiting" | "passed" | "failed";
 
 export type ProofCardData = Spend & {
   title: string;
@@ -23,9 +23,9 @@ export type ProofCardData = Spend & {
 
 const GATE_TEXT: Record<GateState, string> = {
   waiting: "waiting",
-  passed: "passed",
+  // A pull request's analysis lists new issues only, so this claims nothing about old ones.
+  passed: "passed, no new issues on this pull request,",
   failed: "failed",
-  skipped: "not checked (gate not required)",
 };
 
 /** A zero-width space after "@" keeps GitHub from notifying anyone. */

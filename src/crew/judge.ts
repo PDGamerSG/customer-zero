@@ -41,6 +41,7 @@ function stopFor(verdict: Verdict, reason: string): Stop | null {
 
 type Answer = { ruling: Ruling; result: AgentResult; spend: Spend };
 
+/** The Judge changes no files, and any stray change is discarded. */
 async function askJudge(deps: CrewDeps, item: WorkItem, dir: string): Promise<Answer> {
   const prompt = fillPrompt("judge", { ...commonSlots(deps), ...findingSlots(deps, item) });
   const path = join(dir, VERDICT_FILE);
