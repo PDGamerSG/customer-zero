@@ -150,7 +150,7 @@ function linkTokens(text: string): string[] {
   return text
     .split(SEPARATORS)
     .map((token) => trimTrailing(token).toLowerCase())
-    .filter(isLinkLike);
+    .filter((token) => isLinkLike(token));
 }
 
 /** The visible text a mail app would still have to turn into links itself. */
@@ -214,7 +214,7 @@ function hiddenCharacters(surfaces: string[]): string {
   const codes = surfaces.flatMap((surface) =>
     Array.from(surface.replaceAll("\r\n", "\n"), (char) => char.codePointAt(0) ?? 0),
   );
-  return [...new Set(codes.filter(isHidden))].map(codeName).join(" ");
+  return [...new Set(codes.filter((code) => isHidden(code)))].map((code) => codeName(code)).join(" ");
 }
 
 function checkHiddenDirection({ hostile }: HostileInput): Hit[] {
