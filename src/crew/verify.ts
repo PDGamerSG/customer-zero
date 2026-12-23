@@ -5,7 +5,14 @@ import { CONTROL_ID, readBefore, renderControl, renderItem, type Renders } from 
 import { COVER_SUBJECT, PROOF_MARK, repairFix, testCommandOf } from "./builder.ts";
 import { growthProblem } from "./grow-only.ts";
 import { addSpend, checkoutItem, leadCustomer, logHandoff, slotDir } from "./item.ts";
-import { differingLines, quoteChange, viewsOf } from "./quotes.ts";
+import {
+  differingLines,
+  evidenceText,
+  hasVisibleText,
+  quoteChange,
+  viewsOf,
+  withoutPadding,
+} from "./quotes.ts";
 import type {
   CaseRender,
   CheckLine,
@@ -98,6 +105,13 @@ function where({ caseId, customerId, lang }: CaseRender): string {
   return `${caseId} for ${customerId} in ${lang}`;
 }
 
+/** A finding of this render that is not among the ones known from before the fix. */
+function newFinding(known: Set<string>, render: CaseRender): { problem: string } | null {
+  const fresh = findingKeys(render).findIndex((key) => !known.has(key));
+  const found = render.findings[fresh];
+  return found ? { problem: `new finding ${found.rule} in ${where(render)}: ${found.evidence}` } : null;
+}
+
 async function checkCustomers(context: Context): Promise<Outcome> {
   const { deps, item, dir, before } = context;
   context.after = await renderItem(deps, item, dir);
@@ -108,18 +122,20 @@ async function checkCustomers(context: Context): Promise<Outcome> {
   for (const render of context.after) {
     const left = render.findings.find((found) => isItemFinding(item, found));
     if (left) return { problem: `${item.rule} is still there in ${where(render)}: ${left.evidence}` };
-    const fresh = findingKeys(render).findIndex((key) => !known.has(key));
-    const found = render.findings[fresh];
-    if (found) return { problem: `new finding ${found.rule} in ${where(render)}: ${found.evidence}` };
+    const fresh = newFinding(known, render);
+    if (fresh) return fresh;
   }
   return { result: `no ${item.rule} left and no new finding in ${context.after.length} renders` };
 }
 
+function shown(line: string | undefined): string {
+  if (line === undefined) return "(no line)";
+  return hasVisibleText(withoutPadding(line)) ? line : "(only invisible preview padding)";
+}
+
 function difference(render: CaseRender, was: string | undefined, is: string | undefined): Outcome {
   return {
-    problem:
-      `the output for ${where(render)} changed.\n` +
-      `before: ${was ?? "(no line)"}\nafter: ${is ?? "(no line)"}`,
+    problem: `the output for ${where(render)} changed.\nbefore: ${shown(was)}\nafter: ${shown(is)}`,
   };
 }
 
@@ -144,13 +160,18 @@ function onlyDefectLines(before: CaseRender, after: CaseRender, evidence: string
   return null;
 }
 
+/** A finding still open on another case has its own work item; that output must then not change. */
 function compareControl(item: WorkItem, before: CaseRender, after: CaseRender): Outcome | null {
+  const fresh = newFinding(new Set(findingKeys(before)), after);
+  if (fresh) return fresh;
   const own = before.findings.filter((found) => isItemFinding(item, found));
   if (own.length === 0) return sameBytes(before, after);
   if (after.findings.some((found) => isItemFinding(item, found))) {
+    if (before.caseId !== item.caseId) return sameBytes(before, after);
     return { problem: `${item.rule} is still there in ${where(after)}` };
   }
-  return onlyDefectLines(before, after, own.map(({ evidence }) => evidence));
+  const evidence = own.map((found) => evidenceText(found.evidence)).filter((part) => part !== "");
+  return onlyDefectLines(before, after, evidence);
 }
 
 async function checkControl({ deps, item, dir, before }: Context): Promise<Outcome> {

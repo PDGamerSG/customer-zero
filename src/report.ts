@@ -89,6 +89,20 @@ function gateText(gate: GateResultData | undefined): string {
   return `${gate.passed ? "passed" : "failed"} ${gate.commitSha}`;
 }
 
+/** Items the gate refused and that were not merged later, however often each was refused. */
+function rejectedByGate(events: LoggedEvent[]): number {
+  const rejected = new Map(
+    ofKind(events, "gate-result")
+      .filter(({ data }) => isRejection(data))
+      .map(({ data, line }) => [itemKey(data), line]),
+  );
+  for (const { data, line } of ofKind(events, "pr-merged")) {
+    const key = itemKey(data);
+    if (line > (rejected.get(key) ?? line)) rejected.delete(key);
+  }
+  return rejected.size;
+}
+
 /** The pairs still waiting for a person: no merge was logged after they were last parked. */
 function stillParked(events: LoggedEvent[]): ParkedRow[] {
   const parked = new Map(ofKind(events, "parked").map((event) => [itemKey(event.data), event]));
@@ -148,7 +162,7 @@ export function buildReportData(events: LoggedEvent[], ledgerCounts: StatusCount
     findingsByRule: countRules(events),
     fixesMerged: firstMerges(events).length,
     fixesFailed: results.filter(({ ok }) => !ok).length,
-    fixesRejectedByGate: ofKind(events, "gate-result").filter(({ data }) => isRejection(data)).length,
+    fixesRejectedByGate: rejectedByGate(events),
     parked: parked.length,
     needsYou: groupParked(parked).length,
     restarts: ofKind(events, "run-resume").length,
