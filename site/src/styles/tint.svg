@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="16" viewBox="0 0 24 16">
+  <!-- Interlocking waves; each path starts and ends at the same height so the tile has no seam. #bccbeb is the tint token. -->
+  <g fill="none" stroke="#bccbeb" stroke-width="1">
+    <path d="M0 4q6-6 12 0t12 0"/>
+    <path d="M0 4q6 6 12 0t12 0"/>
+    <path d="M0 12q6-6 12 0t12 0"/>
+    <path d="M0 12q6 6 12 0t12 0"/>
+  </g>
+</svg>

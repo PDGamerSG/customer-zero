@@ -24,5 +24,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm run coverage
+      - run: npm ci --ignore-scripts && npm run build
+        working-directory: site
       - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         if: env.SONAR_TOKEN != ''
