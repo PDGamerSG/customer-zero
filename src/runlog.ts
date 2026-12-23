@@ -14,12 +14,20 @@ export const EVENT_KINDS = [
   "pr-opened",
   "pr-merged",
   "parked",
+  "step-start",
+  "step-done",
+  "case-checked",
   "step-skipped-already-done",
   "run-end",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
-export type PairData = { templateId: string; customerId: string };
+export type PairData = {
+  templateId: string;
+  customerId: string;
+  /** Tells apart two work items that share a template and a customer. */
+  itemId?: string;
+};
 export type FindingData = PairData & { rule: string; field?: string | null; where?: string };
 export type FixResultData = PairData & {
   ok: boolean;
@@ -29,7 +37,19 @@ export type FixResultData = PairData & {
   after?: string;
   error?: string;
 };
-export type GateResultData = PairData & { passed: boolean; commitSha: string; detail?: string };
+export type GateResultData = PairData & {
+  passed: boolean;
+  commitSha: string;
+  detail?: string;
+  /** The gate was not asked: not passed, but not a rejection either. */
+  skipped?: boolean;
+};
+export type CaseCheckedData = {
+  caseId: string;
+  pairs: number;
+  settled: number;
+  findings: number;
+};
 export type PrData = PairData & { prUrl: string };
 export type ParkedData = PairData & { reason: string };
 type OpenData = Record<string, unknown>;
@@ -47,6 +67,9 @@ export type EventDataMap = {
   "pr-opened": PrData;
   "pr-merged": PrData;
   parked: ParkedData;
+  "step-start": OpenData;
+  "step-done": OpenData;
+  "case-checked": CaseCheckedData;
   "step-skipped-already-done": OpenData;
   "run-end": OpenData;
 };

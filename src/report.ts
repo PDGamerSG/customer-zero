@@ -1,5 +1,5 @@
 import type { StatusCounts } from "./ledger.ts";
-import type { EventKind, LoggedEvent, PairData } from "./runlog.ts";
+import type { EventKind, GateResultData, LoggedEvent, PairData } from "./runlog.ts";
 
 /** A longer silence than this is a pause, not work. */
 const MAX_WORK_GAP_MS = 5 * 60 * 1000;
@@ -45,6 +45,11 @@ function pairKey({ templateId, customerId }: PairData): string {
   return JSON.stringify([templateId, customerId]);
 }
 
+/** A pair, and the work item on it: what a fix, gate, merge or parking belongs to. */
+function itemKey(data: PairData): string {
+  return JSON.stringify([pairKey(data), data.itemId]);
+}
+
 /** The latest data for each pair, so a step logged again after a restart counts once. */
 function latestByPair<T extends PairData>(events: { data: T }[]): Map<string, T> {
   return new Map(events.map(({ data }) => [pairKey(data), data]));
@@ -54,17 +59,28 @@ function latestByPair<T extends PairData>(events: { data: T }[]): Map<string, T>
 function firstMerges(events: LoggedEvent[]): EventOf<"pr-merged">[] {
   const merges = new Map<string, EventOf<"pr-merged">>();
   for (const event of ofKind(events, "pr-merged")) {
-    const key = JSON.stringify([pairKey(event.data), event.data.prUrl]);
+    const key = JSON.stringify([itemKey(event.data), event.data.prUrl]);
     if (!merges.has(key)) merges.set(key, event);
   }
   return [...merges.values()];
 }
 
+/** A gate that was not asked has rejected nothing. */
+function isRejection({ passed, skipped }: GateResultData): boolean {
+  return !passed && !skipped;
+}
+
+function gateText(gate: GateResultData | undefined): string {
+  if (!gate) return NOT_RECORDED;
+  if (gate.skipped) return `not checked ${gate.commitSha}`;
+  return `${gate.passed ? "passed" : "failed"} ${gate.commitSha}`;
+}
+
 /** The pairs still waiting for a person: no merge was logged after they were last parked. */
 function stillParked(events: LoggedEvent[]): ParkedRow[] {
-  const parked = new Map(ofKind(events, "parked").map((event) => [pairKey(event.data), event]));
+  const parked = new Map(ofKind(events, "parked").map((event) => [itemKey(event.data), event]));
   for (const { data, line } of ofKind(events, "pr-merged")) {
-    const key = pairKey(data);
+    const key = itemKey(data);
     const last = parked.get(key);
     if (last && line > last.line) parked.delete(key);
   }
@@ -104,7 +120,7 @@ export function buildReportData(events: LoggedEvent[], ledgerCounts: StatusCount
     findingsByRule: countRules(events),
     fixesMerged: firstMerges(events).length,
     fixesFailed: results.filter(({ ok }) => !ok).length,
-    fixesRejectedByGate: ofKind(events, "gate-result").filter(({ data }) => !data.passed).length,
+    fixesRejectedByGate: ofKind(events, "gate-result").filter(({ data }) => isRejection(data)).length,
     parked: stillParked(events).length,
     restarts: ofKind(events, "run-resume").length,
     workingMs: workingTime(events),
@@ -117,20 +133,20 @@ export function buildReportData(events: LoggedEvent[], ledgerCounts: StatusCount
 function fixRows(events: LoggedEvent[]): FixRow[] {
   const succeeded = ofKind(events, "fix-result").filter(({ data }) => data.ok);
   const gates = ofKind(events, "gate-result");
-  return firstMerges(events).map(({ data: { templateId, customerId, prUrl }, line }) => {
-    const key = pairKey({ templateId, customerId });
+  return firstMerges(events).map(({ data: merge, line }) => {
+    const { templateId, customerId, prUrl } = merge;
+    const key = itemKey(merge);
     const earlier = (event: { data: PairData; line: number }) =>
-      event.line < line && pairKey(event.data) === key;
+      event.line < line && itemKey(event.data) === key;
     const fix = succeeded.findLast(earlier)?.data;
     const gate = gates.findLast(earlier)?.data;
-    const status = gate?.passed ? "passed" : "failed";
     return {
       templateId,
       customerId,
       before: fix?.before ?? NOT_RECORDED,
       after: fix?.after ?? NOT_RECORDED,
       prUrl,
-      gate: gate ? `${status} ${gate.commitSha}` : NOT_RECORDED,
+      gate: gateText(gate),
     };
   });
 }
@@ -145,7 +161,7 @@ function problemOf(event: LoggedEvent): Problem | null {
     const detail = `${templateId} / ${customerId}: ${error ?? NOT_RECORDED}`;
     return { line, what: "Failed fix", detail };
   }
-  if (event.kind === "gate-result" && !event.data.passed) {
+  if (event.kind === "gate-result" && isRejection(event.data)) {
     const { templateId, customerId, commitSha, detail } = event.data;
     const reason = detail ?? NOT_RECORDED;
     const text = `${templateId} / ${customerId} at ${commitSha}: ${reason}`;
