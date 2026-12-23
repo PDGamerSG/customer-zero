@@ -163,7 +163,7 @@ function leakedField(surface: Surface, sample: string): string | null {
 function checkSampleDefaultLeak(surface: Surface): Finding[] {
   if (surface.emptyFields.length === 0) return [];
   const supplied = Object.values(surface.values);
-  return [...new Set(surface.sampleDefaults.map(normalize))]
+  return [...new Set(surface.sampleDefaults.map((sample) => normalize(sample)))]
     .filter(
       (sample) =>
         sample.length >= 4 &&
