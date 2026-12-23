@@ -140,8 +140,8 @@ test("a restart is counted, repeats count once and pauses are not work", () => {
 test("says what was not recorded and shows a failed gate on a merged fix", () => {
   const merged = [
     at(1, 0, "pr-merged", { ...hindi, prUrl: "pr/1" }),
-    at(2, 1, "pr-merged", { ...tamil, prUrl: "pr/2" }),
-    at(3, 2, "gate-result", { ...tamil, passed: false, commitSha: "ccc" }),
+    at(2, 1, "gate-result", { ...tamil, passed: false, commitSha: "ccc" }),
+    at(3, 2, "pr-merged", { ...tamil, prUrl: "pr/2" }),
   ];
   const { fixed, wrong } = buildReportDetails(merged);
   assert.deepEqual(
@@ -152,4 +152,52 @@ test("says what was not recorded and shows a failed gate on a merged fix", () =>
     ],
   );
   assert.equal(wrong[0]?.detail, "welcome / tamil at ccc: not recorded");
+});
+
+test("two pull requests for one pair are two fixes, each with its own text and gate", () => {
+  const first = { ...hindi, ok: true, before: "one", after: "1" };
+  const second = { ...hindi, ok: true, before: "two", after: "2" };
+  const events = [
+    at(1, 0, "fix-result", first),
+    at(2, 1, "gate-result", { ...hindi, passed: true, commitSha: "aaa" }),
+    at(3, 2, "pr-merged", { ...hindi, prUrl: "pr/1" }),
+    at(4, 3, "fix-result", second),
+    at(5, 4, "gate-result", { ...hindi, passed: true, commitSha: "bbb" }),
+    // The first merge logged again after a restart.
+    at(6, 5, "pr-merged", { ...hindi, prUrl: "pr/1" }),
+    at(7, 6, "pr-merged", { ...hindi, prUrl: "pr/2" }),
+  ];
+  assert.equal(buildReportData(events, none).fixesMerged, 2);
+  assert.deepEqual(
+    buildReportDetails(events).fixed.map(({ prUrl, before, after, gate }) => [
+      prUrl,
+      before,
+      after,
+      gate,
+    ]),
+    [
+      ["pr/1", "one", "1", "passed aaa"],
+      ["pr/2", "two", "2", "passed bbb"],
+    ],
+  );
+});
+
+test("a pair parked and then merged no longer needs a person", () => {
+  const events = [
+    at(1, 0, "parked", { ...hindi, reason: "unsure" }),
+    at(2, 1, "pr-merged", { ...hindi, prUrl: "pr/1" }),
+  ];
+  assert.equal(buildReportData(events, none).parked, 0);
+  assert.deepEqual(buildReportDetails(events).needsYou, []);
+});
+
+test("a pair merged and then parked still needs a person", () => {
+  const parked = { ...hindi, reason: "came back" };
+  const events = [
+    at(1, 0, "pr-merged", { ...hindi, prUrl: "pr/1" }),
+    at(2, 1, "parked", parked),
+    at(3, 2, "pr-merged", { ...tamil, prUrl: "pr/2" }),
+  ];
+  assert.equal(buildReportData(events, none).parked, 1);
+  assert.deepEqual(buildReportDetails(events).needsYou, [parked]);
 });

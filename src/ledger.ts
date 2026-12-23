@@ -28,6 +28,9 @@ export type Ledger = {
   close(): void;
 };
 
+/** How long a write waits for another process to release the file. */
+const BUSY_TIMEOUT_MS = 5000;
+
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS pairs (
     template_id TEXT NOT NULL,
@@ -57,7 +60,7 @@ function toIso(date: string): string {
 
 export function openLedger(path: string): Ledger {
   mkdirSync(dirname(path), { recursive: true });
-  const db = new DatabaseSync(path);
+  const db = new DatabaseSync(path, { timeout: BUSY_TIMEOUT_MS });
   db.exec(SCHEMA);
   const find = db.prepare(
     "SELECT 1 FROM pairs WHERE template_id = ? AND customer_id = ? AND template_hash = ?",

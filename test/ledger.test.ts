@@ -54,6 +54,18 @@ test("keeps rows when the file is opened again", () => {
   second.close();
 });
 
+test("two open ledgers on one file see each other's rows", () => {
+  const path = join(dir, "shared.sqlite");
+  const first = openLedger(path);
+  const second = openLedger(path);
+  first.settle(settled);
+  second.settle({ ...settled, customerId: "tamil" });
+  assert.equal(second.isSettled("welcome", "hindi", "a"), true);
+  assert.equal(first.isSettled("welcome", "tamil", "a"), true);
+  first.close();
+  second.close();
+});
+
 test("the hash follows the template and the customer entry", () => {
   const customer: Customer = { id: "one-name", kind: "awkward", name: "Asha", note: "n" };
   const hash = hashPair("Hi {name}", customer);

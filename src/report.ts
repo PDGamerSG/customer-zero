@@ -50,6 +50,27 @@ function latestByPair<T extends PairData>(events: { data: T }[]): Map<string, T>
   return new Map(events.map(({ data }) => [pairKey(data), data]));
 }
 
+/** Each pull request's first pr-merged event, so a merge logged again counts once. */
+function firstMerges(events: LoggedEvent[]): EventOf<"pr-merged">[] {
+  const merges = new Map<string, EventOf<"pr-merged">>();
+  for (const event of ofKind(events, "pr-merged")) {
+    const key = JSON.stringify([pairKey(event.data), event.data.prUrl]);
+    if (!merges.has(key)) merges.set(key, event);
+  }
+  return [...merges.values()];
+}
+
+/** The pairs still waiting for a person: no merge was logged after they were last parked. */
+function stillParked(events: LoggedEvent[]): ParkedRow[] {
+  const parked = new Map(ofKind(events, "parked").map((event) => [pairKey(event.data), event]));
+  for (const { data, line } of ofKind(events, "pr-merged")) {
+    const key = pairKey(data);
+    const last = parked.get(key);
+    if (last && line > last.line) parked.delete(key);
+  }
+  return [...parked.values()].map(({ data }) => data);
+}
+
 function countRules(events: LoggedEvent[]): Record<string, number> {
   const unique = new Map(
     ofKind(events, "finding").map(({ data }) => {
@@ -81,10 +102,10 @@ export function buildReportData(events: LoggedEvent[], ledgerCounts: StatusCount
     pairsRendered: rendered.size,
     clean: latestByPair(ofKind(events, "pair-clean")).size,
     findingsByRule: countRules(events),
-    fixesMerged: latestByPair(ofKind(events, "pr-merged")).size,
+    fixesMerged: firstMerges(events).length,
     fixesFailed: results.filter(({ ok }) => !ok).length,
     fixesRejectedByGate: ofKind(events, "gate-result").filter(({ data }) => !data.passed).length,
-    parked: latestByPair(ofKind(events, "parked")).size,
+    parked: stillParked(events).length,
     restarts: ofKind(events, "run-resume").length,
     workingMs: workingTime(events),
     costUsd: costs.reduce<number>((total, cost) => total + (cost ?? 0), 0),
@@ -95,12 +116,13 @@ export function buildReportData(events: LoggedEvent[], ledgerCounts: StatusCount
 
 function fixRows(events: LoggedEvent[]): FixRow[] {
   const succeeded = ofKind(events, "fix-result").filter(({ data }) => data.ok);
-  const fixes = latestByPair(succeeded);
-  const gates = latestByPair(ofKind(events, "gate-result"));
-  const merged = latestByPair(ofKind(events, "pr-merged"));
-  return [...merged].map(([key, { templateId, customerId, prUrl }]) => {
-    const fix = fixes.get(key);
-    const gate = gates.get(key);
+  const gates = ofKind(events, "gate-result");
+  return firstMerges(events).map(({ data: { templateId, customerId, prUrl }, line }) => {
+    const key = pairKey({ templateId, customerId });
+    const earlier = (event: { data: PairData; line: number }) =>
+      event.line < line && pairKey(event.data) === key;
+    const fix = succeeded.findLast(earlier)?.data;
+    const gate = gates.findLast(earlier)?.data;
     const status = gate?.passed ? "passed" : "failed";
     return {
       templateId,
@@ -145,7 +167,7 @@ export function buildReportDetails(
   const problems = events.map(problemOf).filter((problem) => problem !== null);
   return {
     fixed: fixRows(events),
-    needsYou: [...latestByPair(ofKind(events, "parked")).values()],
+    needsYou: stillParked(events),
     wrong: [...problems, ...unreadable].sort((first, second) => first.line - second.line),
   };
 }
