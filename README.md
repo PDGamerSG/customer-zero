@@ -36,6 +36,8 @@ npm test
 
 The kill itself is in [supervisor.jsonl](runs/night-20261223-084731/supervisor.jsonl), written by the process that did it.
 
+One sentence about the target app is withheld in 10 lines of the log and 1 line of the report, because a person is still looking at it. No event and no number changed. [WITHHELD.md](runs/night-20261223-084731/WITHHELD.md) names the lines and gives the hashes of the original files.
+
 ## What the night did
 
 23 December 2026, 14:17 to 20:32 IST. Every number here comes from the run log, and `npm run recount` checks the main ones again.
