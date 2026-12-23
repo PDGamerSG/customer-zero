@@ -164,7 +164,7 @@ export function buildReportDetails(
     what: "Unreadable log line",
     detail: "Cut off, so its event is not counted",
   }));
-  const problems = events.map(problemOf).filter((problem) => problem !== null);
+  const problems = events.map((event) => problemOf(event)).filter((problem) => problem !== null);
   return {
     fixed: fixRows(events),
     needsYou: stillParked(events),
@@ -190,7 +190,7 @@ function row(cells: string[]): string {
 function table(headings: string[], rows: string[][]): string[] {
   if (rows.length === 0) return ["None (0)."];
   const divider = headings.map(() => "---");
-  return [row(headings), row(divider), ...rows.map((cells) => row(cells.map(cell)))];
+  return [row(headings), row(divider), ...rows.map((cells) => row(cells.map((text) => cell(text))))];
 }
 
 function formatDuration(ms: number): string {

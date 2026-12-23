@@ -92,7 +92,7 @@ function assertConfig(data: Record<string, unknown>, path: string): asserts data
     throw new Error(`Target file ${path}: "${badKey}" must be a non-empty string`);
   }
   const { langs } = data;
-  if (!Array.isArray(langs) || langs.length === 0 || !langs.every(isText)) {
+  if (!Array.isArray(langs) || langs.length === 0 || !langs.every((lang: unknown): lang is string => isText(lang))) {
     throw new Error(`Target file ${path}: "langs" must be a non-empty list of strings`);
   }
 }
@@ -249,7 +249,7 @@ function inspectLine(line: TargetLine): TargetFinding[] {
 }
 
 export function inspect(lines: TargetLine[]): TargetFinding[] {
-  return lines.flatMap(inspectLine);
+  return lines.flatMap((line) => inspectLine(line));
 }
 
 /** Code-unit order: unlike localeCompare, it only ties on identical strings. */

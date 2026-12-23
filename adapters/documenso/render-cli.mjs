@@ -100,7 +100,7 @@ function componentSources(template, repo, read) {
     .sort()
     .map((name) => `packages/email/template-components/${name}.tsx`)
     .filter((path) => existsSync(join(repo, path)))
-    .map(read);
+    .map((path) => read(path));
 }
 
 /** What all lines of a case share. A problem here becomes the error of each of those lines. */

@@ -53,7 +53,7 @@ function assertUniqueIds(customers: Customer[]): void {
 export function loadCustomers(path: string): Customer[] {
   const data = readJson(path);
   if (!Array.isArray(data)) throw new Error("Customer file must hold a list");
-  const customers = data.map(toCustomer);
+  const customers = data.map((entry, index) => toCustomer(entry, index));
   assertUniqueIds(customers);
   if (!customers.some(({ id }) => id === CONTROL_ID)) {
     throw new Error(`Customer file is missing the "${CONTROL_ID}" control`);
