@@ -45,6 +45,25 @@ for (const [label, fragment] of [
   });
 }
 
+test("reads back step, case and item events", () => {
+  const log = createRunLog(dir, "crew");
+  const checked = { caseId: "c1", pairs: 4, settled: 3, findings: 1 };
+  const gate = { ...pair, itemId: "i1", passed: false, skipped: true, commitSha: "aaa" };
+  log.event("step-start", { step: "plan" });
+  log.event("step-done", { step: "plan" });
+  log.event("case-checked", checked);
+  log.event("gate-result", gate);
+  assert.deepEqual(
+    readRunLog(log.path).events.map(({ kind, data }) => [kind, data]),
+    [
+      ["step-start", { step: "plan" }],
+      ["step-done", { step: "plan" }],
+      ["case-checked", checked],
+      ["gate-result", gate],
+    ],
+  );
+});
+
 test("does not glue an event to a whole line that lost its newline", () => {
   const path = join(dir, "bare.jsonl");
   const line = { ts: "2026-12-22T01:00:00.000Z", runId: "bare", seq: 7, kind: "run-start", data: {} };

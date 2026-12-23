@@ -108,8 +108,27 @@ export function* scanHtml(html: string): Generator<Segment> {
   }
 }
 
+function shownText(parts: string[]): string {
+  return collapseWhitespace(decodeEntities(parts.join(""))).trim();
+}
+
 /** The text a mail app can show: title, preview line, then body, in document order. */
 export function visibleText(html: string): string {
-  const parts = Array.from(scanHtml(html), ({ text }) => text);
-  return collapseWhitespace(decodeEntities(parts.join(""))).trim();
+  return shownText(Array.from(scanHtml(html), ({ text }) => text));
+}
+
+/** The same text, one entry for each block: a block tag or a hidden element ends a line. */
+export function visibleLines(html: string): string[] {
+  let parts: string[] = [];
+  const blocks = [parts];
+  for (const { text, tag } of scanHtml(html)) {
+    // Among tags, only block tags and hidden elements show a space.
+    if (tag && text === " ") {
+      parts = [];
+      blocks.push(parts);
+    } else {
+      parts.push(text);
+    }
+  }
+  return blocks.map(shownText).filter((line) => line !== "");
 }
