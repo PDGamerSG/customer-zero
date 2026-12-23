@@ -22,6 +22,8 @@ export type ReportData = {
   fixesFailed: number;
   fixesRejectedByGate: number;
   parked: number;
+  /** The rows of "Needs you": parked items grouped by customer and reason. */
+  needsYou: number;
   restarts: number;
   workingMs: number;
   costUsd: number;
@@ -39,6 +41,8 @@ export type FixRow = PairData & {
 };
 
 export type ParkedRow = PairData & { reason: string };
+
+type NeedsYouGroup = { count: number; customerId: string; reason: string; templates: string[] };
 
 export type Problem = { line: number; what: string; detail: string };
 
@@ -96,6 +100,17 @@ function stillParked(events: LoggedEvent[]): ParkedRow[] {
   return [...parked.values()].map(({ data }) => data);
 }
 
+/** One group for each customer and reason, in the order they were first parked. */
+function groupParked(rows: ParkedRow[]): NeedsYouGroup[] {
+  const groups = Map.groupBy(rows, ({ customerId, reason }) => JSON.stringify([customerId, reason]));
+  return Array.from(groups.values(), (group) => {
+    const [{ customerId, reason }] = group as [ParkedRow, ...ParkedRow[]];
+    const templates = [...new Set(group.map(({ templateId }) => templateId))];
+    templates.sort((first, second) => first.localeCompare(second, "en"));
+    return { count: group.length, customerId, reason, templates };
+  });
+}
+
 function countRules(events: LoggedEvent[]): Record<string, number> {
   const unique = new Map(
     ofKind(events, "finding").map(({ data }) => {
@@ -123,6 +138,7 @@ export function buildReportData(events: LoggedEvent[], ledgerCounts: StatusCount
   const costs = results.map(({ cost_usd }) => cost_usd).filter((cost) => Number.isFinite(cost));
   const judged = ofKind(events, "verdict").map(({ data }) => data.cost_usd ?? 0);
   const hostile = ofKind(events, "hostile-checked").at(-1)?.data;
+  const parked = stillParked(events);
   return {
     ...(hostile && { hostile }),
     templates: new Set(pairs.map(({ templateId }) => templateId)).size,
@@ -133,7 +149,8 @@ export function buildReportData(events: LoggedEvent[], ledgerCounts: StatusCount
     fixesMerged: firstMerges(events).length,
     fixesFailed: results.filter(({ ok }) => !ok).length,
     fixesRejectedByGate: ofKind(events, "gate-result").filter(({ data }) => isRejection(data)).length,
-    parked: stillParked(events).length,
+    parked: parked.length,
+    needsYou: groupParked(parked).length,
     restarts: ofKind(events, "run-resume").length,
     workingMs: workingTime(events),
     costUsd: [...costs, ...judged].reduce<number>((total, cost) => total + (cost ?? 0), 0),
@@ -229,16 +246,29 @@ function totalFindings(data: ReportData): number {
   return Object.values(data.findingsByRule).reduce((total, count) => total + count, 0);
 }
 
+export function plural(count: number, one: string, many: string): string {
+  return count === 1 ? one : many;
+}
+
 function summaryLines(data: ReportData): string[] {
   return [
     `- Pairs rendered: ${data.pairsRendered}, clean: ${data.clean}, findings: ${totalFindings(data)}.`,
-    `- Fixes merged: ${data.fixesMerged}, parked for a person: ${data.parked}.`,
+    `- Fixes merged: ${data.fixesMerged}, ${data.needsYou} ${plural(data.needsYou, "thing needs", "things need")} you.`,
     `- Failed fixes: ${data.fixesFailed}, gate rejections: ${data.fixesRejectedByGate}, restarts: ${data.restarts}, spent: ${formatMoney(data)}.`,
   ];
 }
 
+type CauseCounts = Extract<HostileCheckedData, { heldCauses: number }>;
+
+/** The report and the recount both say this. */
+export function hostileSentence({ passed, blockedAtInput, heldCauses }: CauseCounts): string {
+  const kinds = plural(heldCauses, "kind", "kinds");
+  return `${passed + blockedAtInput} hostile checks passed, ${heldCauses} ${kinds} of finding held for private review`;
+}
+
 function hostileLines({ hostile }: ReportData): string[] {
   if (!hostile) return [];
+  if ("heldCauses" in hostile) return [`- ${hostileSentence(hostile)}`];
   const { passed, heldForReview } = hostile;
   return [`- ${passed} hostile checks passed, ${heldForReview} held for private review`];
 }
@@ -280,7 +310,12 @@ export function renderReportMarkdown(data: ReportData, details: ReportDetails): 
     fix.prUrl,
     fix.gate,
   ]);
-  const needsYou = details.needsYou.map((item) => [item.templateId, item.customerId, item.reason]);
+  const needsYou = groupParked(details.needsYou).map(({ count, customerId, reason, templates }) => [
+    String(count),
+    customerId,
+    reason,
+    templates.join(", "),
+  ]);
   const wrong = details.wrong.map(({ line, what, detail }) => [String(line), what, detail]);
   const parts = [
     ["# Morning report", "", ...summaryLines(data)].join("\n"),
@@ -288,7 +323,7 @@ export function renderReportMarkdown(data: ReportData, details: ReportDetails): 
       "Fixed and merged",
       table(["Template", "Customer", "Before", "After", "Pull request", "Gate and commit"], fixed),
     ),
-    section("Needs you", table(["Template", "Customer", "Reason"], needsYou)),
+    section("Needs you", table(["Count", "Customer", "Reason", "Templates"], needsYou)),
     section("Found nothing", [`Clean pairs: ${data.clean}`]),
     section("What went wrong tonight", table(["Log line", "What", "Detail"], wrong)),
     section("Numbers", numberLines(data)),

@@ -17,8 +17,20 @@ test("an item the app refuses at input is parked without an agent", async () => 
   assert.equal(crew.requests.length, 0);
   const [verdict] = crew.eventsOf("verdict");
   assert.equal(verdict?.["verdict"], "needs-person");
-  assert.match(String(verdict?.["reason"]), /own input rule/);
-  assert.match(String(crew.eventsOf("parked")[0]?.["reason"]), /own input rule/);
+  const reason = "the app's own input rule refuses this customer's real name";
+  assert.equal(verdict?.["reason"], reason);
+  assert.equal(crew.eventsOf("parked")[0]?.["reason"], reason);
+  assert.equal(crew.eventsOf("finding")[0]?.["field"], "name");
+});
+
+test("the hostile check logs one cause for each rule and field, not for each language", async () => {
+  const { night, crew, full } = createFakeNight({ maxItems: 0 });
+  full.cases = ["invite", "welcome"];
+  await runPass(night);
+  const [checked] = crew.eventsOf("hostile-checked");
+  assert.equal(checked?.["blockedAtInput"], 0);
+  assert.equal(checked?.["passed"], 0);
+  assert.equal(checked?.["heldCauses"], 1);
 });
 
 /** Two defects in one email for the same customers. */

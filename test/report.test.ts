@@ -56,7 +56,7 @@ test("renders a night with fixes, failures and parked pairs exactly", () => {
     `# Morning report
 
 - Pairs rendered: 3, clean: 1, findings: 2.
-- Fixes merged: 1, parked for a person: 1.
+- Fixes merged: 1, 1 thing needs you.
 - Failed fixes: 2, gate rejections: 1, restarts: 0, spent: $0.7500 (fix results with no cost recorded: 1).
 
 ## Fixed and merged
@@ -67,9 +67,9 @@ test("renders a night with fixes, failures and parked pairs exactly", () => {
 
 ## Needs you
 
-| Template | Customer | Reason |
-| --- | --- | --- |
-| welcome | tamil | needs a \\| person |
+| Count | Customer | Reason | Templates |
+| --- | --- | --- | --- |
+| 1 | tamil | needs a \\| person | welcome |
 
 ## Found nothing
 
@@ -104,7 +104,31 @@ Clean pairs: 1
   );
 });
 
-test("shows the last hostile check and the crew's errors", () => {
+test("parked rows with the same customer and reason are one row", () => {
+  const reason = "the app refuses the name";
+  const events = [
+    at(1, 0, "parked", { ...hindi, itemId: "one", reason }),
+    at(2, 1, "parked", { templateId: "invite", customerId: "hindi", reason }),
+    at(3, 2, "parked", { ...hindi, itemId: "two", reason }),
+    at(4, 3, "parked", { ...tamil, reason }),
+    at(5, 4, "parked", { ...emoji, reason: "unsure" }),
+  ];
+  const text = report(events);
+  assert.match(text, /, 3 things need you\./);
+  assert.match(text, /\n\| 3 \| hindi \| the app refuses the name \| invite, welcome \|\n/);
+  assert.match(text, /\n\| 1 \| tamil \| the app refuses the name \| welcome \|\n/);
+  assert.match(text, /\n\| 1 \| emoji \| unsure \| invite \|\n/);
+  assert.match(text, /\n- Parked for a person: 5\n/);
+});
+
+test("counts hostile findings by cause", () => {
+  const line = (heldCauses: number) =>
+    report([at(1, 0, "hostile-checked", { passed: 4, blockedAtInput: 2, heldCauses })]);
+  assert.match(line(1), /\n- 6 hostile checks passed, 1 kind of finding held for private review\n/);
+  assert.match(line(3), /\n- 6 hostile checks passed, 3 kinds of finding held for private review\n/);
+});
+
+test("shows the last hostile check of an old log and the crew's errors", () => {
   const events = [
     at(1, 0, "hostile-checked", { passed: 1, heldForReview: 9 }),
     at(2, 1, "crew-error", { where: "pass", message: "no network" }),
@@ -128,7 +152,7 @@ test("a night with no findings prints its zeros", () => {
   const events = [at(1, 0, "pair-rendered", hindi), at(2, 1, "pair-clean", hindi)];
   const markdown = report(events);
   assert.match(markdown, /Pairs rendered: 1, clean: 1, findings: 0\./);
-  assert.match(markdown, /Fixes merged: 0, parked for a person: 0\./);
+  assert.match(markdown, /Fixes merged: 0, 0 things need you\./);
   assert.match(markdown, /spent: \$0\.0000 \(fix results with no cost recorded: 0\)/);
   assert.equal(markdown.split("None (0).").length - 1, 3);
 });
