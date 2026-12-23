@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Agent } from "../tools/agent.ts";
+import { dropPassRecord } from "./pass-record.ts";
 import { hasWaiting, logError, runPass, workOn, type DryRow, type Night } from "./pass.ts";
 import { writeJson } from "./queue.ts";
 
@@ -58,6 +59,7 @@ export function openRun(input: { stateDir: string; hours: number; dryRun: boolea
   const state: RunState = resumed
     ? { ...found, pid: process.pid, status: "running" }
     : freshState(now, hours, dryRun ? "dry" : "night");
+  if (!resumed) dropPassRecord(stateDir);
   writeJson(path, state);
   let status = state.status;
   const mark = (next: RunStatus): void => {
@@ -67,7 +69,10 @@ export function openRun(input: { stateDir: string; hours: number; dryRun: boolea
   return {
     state,
     resumed,
-    finish: () => mark("finished"),
+    finish() {
+      mark("finished");
+      dropPassRecord(stateDir);
+    },
     halt() {
       if (status !== "finished") mark("stopped");
     },
@@ -100,12 +105,17 @@ export async function runNight(
   const { deps, deadline, stopped, dryRun } = night;
   const unfinished = resumed ? night.queue.current() : null;
   if (unfinished) await workOn(night, unfinished);
+  // Cut after its one pass, before the report was out.
+  if (night.record?.read().done) return { reason: "once", rows: [] };
   while (!stopped() && deps.now().getTime() < deadline) {
     const began = deps.now().getTime();
     const { decided, rows } = await safePass(night);
     if (stopped()) break;
     if (dryRun) return { reason: "dry-run", rows };
-    if (once) return { reason: "once", rows };
+    if (once) {
+      night.record?.end();
+      return { reason: "once", rows };
+    }
     // Work is left and the pass got somewhere, so there is no reason to wait.
     if (decided === 0 || !hasWaiting(night)) await waitUntil(night, began + passMs);
   }

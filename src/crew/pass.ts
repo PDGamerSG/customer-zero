@@ -14,6 +14,7 @@ import { finishStopped } from "./gatekeeper.ts";
 import { checkCatalogue, inspectPass } from "./inspector.ts";
 import { isSettledItem, leadCustomer, ledgerKeys, pairOf } from "./item.ts";
 import { judgeItem } from "./judge.ts";
+import type { PairCounts, PassRecord } from "./pass-record.ts";
 import { listTonight, pairKeyOf, type OpenPairs } from "./postmaster.ts";
 import type { Queue } from "./queue.ts";
 import { renderLines, sendPass, type RenderPass } from "./sender.ts";
@@ -35,6 +36,8 @@ export type Night = {
   /** Milliseconds since the epoch. */
   deadline: number;
   stopped: () => boolean;
+  /** Only with `--once`: the one pass, kept across restarts. */
+  record?: PassRecord;
 };
 
 export type DryRow = {
@@ -153,6 +156,8 @@ export async function workOn(night: Night, item: WorkItem): Promise<boolean> {
   const where = `item ${item.id}`;
   try {
     queue.markStarted(item.id);
+    // After the mark: a kill in between leaves the item in progress, and it is written down on resume.
+    night.record?.tried(item.id, item.rule !== AT_INPUT);
     const outcome =
       item.rule === AT_INPUT ? await parkRejected(deps, item) : await runWorkItem(deps, journal, item);
     if (outcome.status === "failed") {
@@ -172,8 +177,9 @@ export async function workOn(night: Night, item: WorkItem): Promise<boolean> {
 
 /** Each item at most once in a pass; parking at input is free, so it has no limit. */
 async function workQueue(night: Night): Promise<number> {
-  const tried = new Set<string>();
-  let started = 0;
+  const before = night.record?.read();
+  const tried = new Set(before?.tried);
+  let started = before?.counted ?? 0;
   let decided = 0;
   const canStart = (item: WorkItem) =>
     !tried.has(item.id) && isWanted(night, item) && (item.rule === AT_INPUT || started < night.maxItems);
@@ -237,18 +243,32 @@ function dropSettled({ deps, queue }: Night): void {
   for (const item of queue.all().filter((one) => isSettledItem(deps.ledger, one))) queue.done(item.id);
 }
 
-function logIfEmpty({ deps, queue }: Night, { open, settled }: OpenPairs): void {
-  if (queue.all().length > 0) return;
+function countPairs({ open, settled }: OpenPairs): PairCounts {
   const count = (lines: TargetLine[]) => new Set(lines.map((line) => pairKeyOf(line))).size;
-  const pairs = { open: count(open), settled: count(settled) };
+  return { open: count(open), settled: count(settled) };
+}
+
+function logIfEmpty({ deps, queue }: Night, pairs: PairCounts): void {
+  if (queue.all().length > 0) return;
   deps.log.event("queue-empty", { rendered: pairs.open + pairs.settled, ...pairs });
 }
 
-/** Renders, inspects and works through the queue; a dry run only judges. */
+async function workThrough(night: Night, pairs: PairCounts): Promise<PassResult> {
+  const decided = await workQueue(night);
+  logIfEmpty(night, pairs);
+  return { decided, rows: [] };
+}
+
+/**
+ * Renders, inspects and works through the queue; a dry run only judges. A pass that was cut after
+ * it had filled the queue goes on from there.
+ */
 export async function runPass(night: Night): Promise<PassResult> {
   const { deps, config, renderPass, cases, dryRun } = night;
   const { stateDir, ledger, log } = deps;
   await deps.git.updateMain();
+  const cut = night.record?.read().pairs;
+  if (cut) return workThrough(night, cut);
   const tonight = listTonight(deps.customers, config, cases);
   const sent = await sendPass({ stateDir, ledger, log, render: renderPass }, tonight);
   await checkHostile(night, sent.lines);
@@ -260,9 +280,9 @@ export async function runPass(night: Night): Promise<PassResult> {
   }
   night.queue.add(items);
   dropSettled(night);
-  const decided = await workQueue(night);
-  logIfEmpty(night, sent);
-  return { decided, rows: [] };
+  const pairs = countPairs(sent);
+  night.record?.queued(pairs);
+  return workThrough(night, pairs);
 }
 
 /** Where a dry run keeps its own files. */
