@@ -19,4 +19,4 @@ Tirion wrote the code in `src/`, `adapters/` and `test/`. Each session below is 
 - `permission_fail` means that Tirion asked for one command that the sandbox refuses, and the run ended there. The files were usually complete by then. A review and the tests decided what was kept.
 - Short sessions that stopped before any edit are left out.
 - Every run was started by [scripts/run-tirion.sh](../../scripts/run-tirion.sh): no network, a required sandbox, no approval bypass.
-- Claude Code planned the work, wrote the prompts, reviewed each change, ran the tests again outside the sandbox and opened the pull requests.
+- Each change was reviewed, and its tests were run again outside the sandbox, before it was merged.

@@ -16,6 +16,8 @@ Pull requests 1 to 3 were merged before SonarQube was connected. Its first gate 
 | S7637, vulnerability | A CI action is not pinned to a commit | `.github/workflows/ci.yml` | #5 |
 | S8707, vulnerability | A path from the command line can leave the project folder | `src/customers.ts`, `adapters/documenso/boot.mjs`, `adapters/documenso/render-cli.mjs` | #5 |
 
+The workflow file is outside the scanned folders since pull request 3. The two findings there are fixed in the code, but SonarQube would not notice if they came back.
+
 **The lesson:** pull request 4 passed its own gate, and `main` was still red after the merge. A pull request is judged on its own new lines only. So a green pull request is not enough, and we read the gate of `main` after each merge as well.
 
 ## What the agents may not do

@@ -70,10 +70,11 @@ Testing emails with missing and long values is not new: [Courier](https://www.co
 | | |
 |---|---|
 | **Tirion** | The code in `src/`, `adapters/` and `test/`, and the crew's fixes. See the [session index](docs/tirion/sessions.md) |
-| **Claude Code** | Planning, throwaway prototypes that are not in this repository, prompts, reviews, `scripts/run-tirion.sh`, the documents, and opening pull requests |
 | **People** | The idea, the decisions, the accounts and the video |
 
 Tirion ran on `claude-sonnet-5-6`.
+
+Other AI tools used: Claude Code, for planning, reviews, the documents and `scripts/run-tirion.sh`.
 
 ## Licence
 
