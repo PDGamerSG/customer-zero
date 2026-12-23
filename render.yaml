@@ -4,7 +4,8 @@ services:
     runtime: static
     branch: main
     rootDir: site
-    buildCommand: npm ci --ignore-scripts && npm run build
+    # Bundling only: the type check needs the root's packages and runs in CI.
+    buildCommand: npm ci --ignore-scripts && npx vite build
     staticPublishPath: dist
     autoDeployTrigger: commit
     buildFilter:
