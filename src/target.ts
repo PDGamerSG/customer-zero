@@ -253,7 +253,7 @@ export function inspect(lines: TargetLine[]): TargetFinding[] {
 }
 
 /** Code-unit order: unlike localeCompare, it only ties on identical strings. */
-function compareText(first: string, second: string): number {
+export function compareText(first: string, second: string): number {
   if (first === second) return 0;
   return first < second ? -1 : 1;
 }

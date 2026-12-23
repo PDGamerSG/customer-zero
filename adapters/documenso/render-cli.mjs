@@ -1,11 +1,15 @@
 // Renders every case for every customer and language, one JSON line each (see src/target.ts).
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { allowedPath } from "../../src/allowed-path.ts";
 import { loadCustomers } from "../../src/customers.ts";
 import { extractSampleDefaults } from "../../src/default-values.ts";
 import { markerFor } from "../../src/echo/window.ts";
+import { compareText } from "../../src/target.ts";
 import { bootTarget } from "./boot.mjs";
 import { cases } from "./cases.mjs";
 
@@ -27,6 +31,20 @@ function pick(all, list, what) {
   return all.filter((entry) => ids.includes(entry.id));
 }
 
+const PROJECT = fileURLToPath(new URL("../..", import.meta.url));
+
+/** The command line is not trusted; TARGET_REPO is, because the operator sets it. */
+function checkedPath(input) {
+  const { TARGET_REPO } = process.env;
+  const roots = [resolve(PROJECT, ".."), tmpdir()];
+  if (TARGET_REPO) roots.push(resolve(PROJECT, TARGET_REPO));
+  try {
+    return allowedPath(input, roots);
+  } catch (error) {
+    throw new UsageError(error.message, { cause: error });
+  }
+}
+
 /** Every path is made absolute here, before booting changes the working directory. */
 function readOptions() {
   const text = { type: "string" };
@@ -43,11 +61,14 @@ function readOptions() {
   });
   const missing = ["repo", "customers", "langs", "out"].filter((key) => !values[key]);
   if (missing.length > 0) throw new UsageError(`Missing option: --${missing.join(", --")}`);
-  const customers = loadCustomers(resolve(values.customers));
+  // All three are checked before anything is read or written.
+  const repo = checkedPath(values.repo);
+  const out = checkedPath(values.out);
+  const customers = loadCustomers(checkedPath(values.customers));
   return {
-    repo: resolve(values.repo),
+    repo,
     target: values.target,
-    out: resolve(values.out),
+    out,
     langs: values.langs.split(","),
     cases: pick(cases, values.cases, "case"),
     customers: pick(customers, values["only-customers"], "customer"),
@@ -97,7 +118,7 @@ function componentSources(template, repo, read) {
   const imports = template.matchAll(/from\s+["']\.\.\/template-components\/([\w-]+)["']/g);
   const names = new Set(Array.from(imports, ([, name]) => name));
   return [...names]
-    .sort()
+    .sort(compareText)
     .map((name) => `packages/email/template-components/${name}.tsx`)
     .filter((path) => existsSync(join(repo, path)))
     .map((path) => read(path));
