@@ -4,7 +4,7 @@ import { readRunLog } from "../runlog.ts";
 import type { WorkItem } from "../target.ts";
 import type { PullRequest } from "../tools/github.ts";
 import { cardOf, titleOf } from "./card.ts";
-import { addSpend, branchOf, checkoutItem, costField, ledgerKeys, pairOf } from "./item.ts";
+import { addSpend, branchOf, checkoutItem, costField, ledgerKeys, logHandoff, pairOf } from "./item.ts";
 import type {
   BuiltItem,
   CrewDeps,
@@ -99,7 +99,10 @@ export async function mergeItem(
   const { mergeSha } = await mergeOnce(deps, item, prNumber, results.gate.headSha);
   if (mergeSha === null) throw new Error(`Pull request ${prNumber} has no merge commit`);
   settleAll(deps, item, { status: "fixed", prUrl, commitSha: mergeSha, reason: null });
-  if (!mergeLogged(deps, item, prUrl)) deps.log.event("pr-merged", { ...pairOf(item), prUrl });
+  if (!mergeLogged(deps, item, prUrl)) {
+    deps.log.event("pr-merged", { ...pairOf(item), prUrl });
+    logHandoff(deps, item, { from: "gatekeeper", to: "reporter", reason: "merged" });
+  }
   return { prUrl, mergeSha, costUsd: null, sessions: [], stop: null };
 }
 
@@ -113,6 +116,7 @@ export async function finishStopped(
   settleAll(deps, item, { status, prUrl, commitSha: null, reason });
   if (status !== "parked") return;
   deps.log.event("parked", { ...pairOf(item), reason });
+  logHandoff(deps, item, { from: "gatekeeper", to: "reporter", reason });
   if (prUrl === null) return;
   const pullRequest = await deps.github.findPullRequest(branchOf(item));
   if (pullRequest?.url === prUrl) await deps.github.comment(pullRequest.number, reason);

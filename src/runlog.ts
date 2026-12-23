@@ -24,6 +24,7 @@ export const EVENT_KINDS = [
   "crew-error",
   "hostile-checked",
   "queue-empty",
+  "handoff",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
@@ -34,6 +35,14 @@ export type PairData = {
   itemId?: string;
 };
 export type FindingData = PairData & { rule: string; field?: string | null; where?: string };
+/** One part of the crew passes an item to another. */
+export type HandoffData = PairData & {
+  from: string;
+  to: string;
+  reason: string;
+  /** The Omega trace of the model turn that handed over, when one did. */
+  traceId?: string;
+};
 export type VerdictData = PairData & {
   verdict: string;
   file: string;
@@ -97,6 +106,7 @@ export type EventDataMap = {
   "crew-error": CrewErrorData;
   "hostile-checked": HostileCheckedData;
   "queue-empty": QueueEmptyData;
+  handoff: HandoffData;
 };
 
 /** One event as written, discriminated by kind. */

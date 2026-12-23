@@ -42,9 +42,9 @@ function setUp(extra: string[] = []) {
     customers: deps.customers,
     limits: deps.limits,
   };
-  const { agent, git, github, sonar, render, runTargetCommand, sleep, now } = deps;
+  const { git, github, sonar, render, runTargetCommand, sleep, now } = deps;
   const tools: Tools = {
-    agent,
+    agent: made.crew.agent,
     git,
     github,
     sonar,
@@ -69,9 +69,10 @@ function dataOf(events: LoggedEvent[], kind: string): Record<string, unknown>[] 
   return events.filter((event) => event.kind === kind).map(({ data }) => data as Record<string, unknown>);
 }
 
-/** The kinds in order, without the step records and without repeats. */
+/** The kinds in order, without the step and handoff records and without repeats. */
 function story(events: LoggedEvent[]): string[] {
-  const kinds = events.map(({ kind }) => kind).filter((kind) => !kind.startsWith("step-"));
+  const records = (kind: string) => kind.startsWith("step-") || kind === "handoff";
+  const kinds = events.map(({ kind }) => kind).filter((kind) => !records(kind));
   return kinds.filter((kind, index) => kind !== kinds[index - 1]);
 }
 
@@ -121,6 +122,9 @@ test("a full night: one defect is fixed, one is guarded, and a second pass only 
   const state = runState(night.state);
   assert.deepEqual([state["status"], state["pid"]], ["finished", process.pid]);
   assert.equal(events[0]?.runId, state["runId"]);
+  const trace = readFileSync(join(night.state, "omega-trace", `${state["runId"]}.json`), "utf8");
+  assert.match(trace, /"agentName":"Reporter"/);
+  assert.equal(trace.includes("BEGIN DATA"), false);
   assert.equal(dataOf(events, "pair-rendered").length, 6);
   assert.deepEqual(dataOf(events, "run-end"), [{ reason: "deadline" }]);
   assert.deepEqual(

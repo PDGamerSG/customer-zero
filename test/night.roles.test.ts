@@ -6,6 +6,7 @@ import { after, test } from "node:test";
 import { checkCatalogue, inspectPass } from "../src/crew/inspector.ts";
 import { listTonight, openPairs } from "../src/crew/postmaster.ts";
 import { createQueue } from "../src/crew/queue.ts";
+import { createCrewAgents } from "../src/crew/omega-agents.ts";
 import { buildReport, writeReport } from "../src/crew/reporter.ts";
 import { sendPass } from "../src/crew/sender.ts";
 import type { Agent } from "../src/tools/agent.ts";
@@ -98,7 +99,7 @@ async function reportWith(summary: string | null) {
   log.event("run-start", {});
   const runsDir = join(stateDir, "runs");
   const path = await writeReport({
-    agent: summarising(summary),
+    runAs: createCrewAgents(summarising(summary), crew.traceFile, (error) => assert.fail(String(error))),
     log,
     ledger,
     runsDir,

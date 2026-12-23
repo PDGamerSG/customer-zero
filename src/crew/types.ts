@@ -1,10 +1,11 @@
+import type { HandoffRequest } from "@future-agi/omega-core";
 import type { Customer } from "../customers.ts";
 import type { Ledger } from "../ledger.ts";
 import type { RunLog } from "../runlog.ts";
-import type { Agent } from "../tools/agent.ts";
 import type { Git } from "../tools/git.ts";
 import type { GitHub } from "../tools/github.ts";
 import type { Sonar } from "../tools/sonar.ts";
+import type { RunAs } from "./omega-agents.ts";
 
 export type CaseRender = {
   caseId: string;
@@ -58,7 +59,7 @@ export type CrewDeps = {
   limits: CrewLimits;
   customers: Customer[];
   stateDir: string;
-  agent: Agent;
+  runAs: RunAs;
   git: Git;
   github: GitHub;
   sonar: Sonar;
@@ -87,7 +88,8 @@ export type Verdict = (typeof VERDICTS)[number];
 
 export type Ruling = { verdict: Verdict; file: string; line: number; reason: string };
 
-export type JudgeResult = StepResult & Ruling & { baseSha: string };
+/** `handoff` is whom the Judge passed the item to, kept in the journal for the next step. */
+export type JudgeResult = StepResult & Ruling & { baseSha: string; handoff: HandoffRequest | null };
 
 /** When parked there is no test commit, and `testSha` is the base sha. */
 export type ProveResult = StepResult & { testFile: string; testSha: string };

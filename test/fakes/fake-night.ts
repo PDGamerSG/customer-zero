@@ -85,15 +85,13 @@ export function createNightCrew() {
     },
   ];
   const prompts: string[] = [];
-  const base = crew.deps.agent;
-  crew.deps.agent = {
-    async run(request) {
-      prompts.push(readFileSync(request.promptFile, "utf8"));
-      if (basename(request.cwd) !== "reporter") return base.run(request);
-      writeFileSync(join(request.cwd, "summary.txt"), "All quiet.\nNothing is on fire.\n");
-      const result = { exitCode: 0, timedOut: false, resultFile: null, sessionId: null, costUsd: null };
-      return { ...result, classification: null, quotaExceeded: false, finalText: "" };
-    },
+  const base = crew.agent.run;
+  crew.agent.run = async (request) => {
+    prompts.push(readFileSync(request.promptFile, "utf8"));
+    if (basename(request.cwd) !== "reporter") return base(request);
+    writeFileSync(join(request.cwd, "summary.txt"), "All quiet.\nNothing is on fire.\n");
+    const result = { exitCode: 0, timedOut: false, resultFile: null, sessionId: null, costUsd: null };
+    return { ...result, classification: null, quotaExceeded: false, finalText: "" };
   };
   crew.scripts.judge = ({ cwd, promptFile }) => {
     const guarded = readFileSync(promptFile, "utf8").includes("templates/invite.tsx");

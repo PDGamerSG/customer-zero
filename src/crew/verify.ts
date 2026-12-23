@@ -1,7 +1,7 @@
 import type { WorkItem } from "../target.ts";
 import { CONTROL_ID, readBefore, renderControl, renderItem, type Renders } from "./before.ts";
 import { repairFix, testCommandOf } from "./builder.ts";
-import { addSpend, checkoutItem, leadCustomer, slotDir } from "./item.ts";
+import { addSpend, checkoutItem, leadCustomer, logHandoff, slotDir } from "./item.ts";
 import { differingLines, quoteChange, viewsOf } from "./quotes.ts";
 import type {
   CaseRender,
@@ -16,6 +16,7 @@ import type {
 
 const MAX_CHANGED_FILES = 25;
 const OUTPUT_TAIL_CHARS = 3000;
+const HANDOFF_REASON_CHARS = 200;
 const NOT_RECORDED = "not recorded";
 
 type Outcome = { result: string } | { problem: string };
@@ -182,6 +183,13 @@ export type RepairPlan = {
   firstAttempt?: number;
 };
 
+/** The log of the Gatekeeper's verification sending the work back to the Builder. */
+function logSentBack(deps: CrewDeps, item: WorkItem, problem: string): void {
+  const [firstLine = ""] = problem.split("\n", 1);
+  const reason = firstLine.slice(0, HANDOFF_REASON_CHARS);
+  logHandoff(deps, item, { from: "gatekeeper", to: "builder", reason });
+}
+
 export async function verifyWithRepairs(
   deps: CrewDeps,
   item: WorkItem,
@@ -198,6 +206,8 @@ export async function verifyWithRepairs(
   let checked: Verification | null = problem === null ? await verifyHead(deps, item, prove) : null;
   for (let repair = 0; repair < maxRepairs && !checked?.ok; repair += 1) {
     problem = checked?.ok === false ? checked.problem : (problem ?? "");
+    // Without a check of its own, the problem came from the gate, which has logged it.
+    if (checked) logSentBack(deps, item, problem);
     const fixed = await repairFix(deps, item, judge, prove, problem, firstAttempt + repair);
     spent.push(fixed);
     headSha = fixed.headSha;

@@ -16,7 +16,8 @@ import { createTargetCommand } from "../tools/target-command.ts";
 import { bootCrew, type Crew } from "./boot.ts";
 import { createStop, haltingAgent, openRun, runNight, STOPPED_EXIT, type Stop } from "./night-loop.ts";
 import { HELP, parseNightOptions, readLimits, type NightOptions } from "./night-options.ts";
-import { dryDir, type DryRow, type Night } from "./pass.ts";
+import { createCrewAgents, type RunAs } from "./omega-agents.ts";
+import { dryDir, logError, type DryRow, type Night } from "./pass.ts";
 import { createQueue } from "./queue.ts";
 import { writeReport } from "./reporter.ts";
 import type { RenderPass } from "./sender.ts";
@@ -35,8 +36,8 @@ export type Setup = {
 /** Everything that reaches outside the crew, so that a test can stand in for it. */
 export type Tools = Pick<
   CrewDeps,
-  "agent" | "git" | "github" | "sonar" | "render" | "runTargetCommand" | "sleep" | "now"
-> & { renderPass: RenderPass };
+  "git" | "github" | "sonar" | "render" | "runTargetCommand" | "sleep" | "now"
+> & { agent: Agent; renderPass: RenderPass };
 
 export type Io = { out: (line: string) => void; err: (line: string) => void };
 
@@ -106,6 +107,12 @@ function agents({ tools, stop }: Session, { log, deadline }: Run): { plain: Agen
   return { plain, patient };
 }
 
+/** The Omega agents of the run, all writing into the run's one trace. */
+function crewAgents(agent: Agent, stateDir: string, { log, runId }: Run): RunAs {
+  const traceFile = join(stateDir, "omega-trace", `${runId}.json`);
+  return createCrewAgents(agent, traceFile, (error) => logError(log, "omega-trace", error));
+}
+
 function createNight(session: Session, run: Run, agent: Agent): Night {
   const { setup, tools, stop, crew } = session;
   const { options, loaded, customers, limits } = setup;
@@ -117,7 +124,7 @@ function createNight(session: Session, run: Run, agent: Agent): Night {
     limits,
     customers,
     stateDir,
-    agent,
+    runAs: crewAgents(agent, stateDir, run),
     git,
     github,
     sonar,
@@ -166,7 +173,8 @@ async function runSession(session: Session): Promise<void> {
     log.event("run-end", { reason });
     if (dryRun) for (const line of dryTable(rows)) io.out(line);
     const { maxRequests } = limits;
-    const input = { agent: plain, log, ledger, runsDir, runId, stateDir, startedAt, maxRequests };
+    const runAs = crewAgents(plain, stateDir, run);
+    const input = { runAs, log, ledger, runsDir, runId, stateDir, startedAt, maxRequests };
     const report = await writeReport(input);
     finish();
     io.out(`Report: ${report}`);

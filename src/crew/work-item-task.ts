@@ -12,7 +12,7 @@ import {
 import type { WorkItem } from "../target.ts";
 import { fixDefect, proveDefect } from "./builder.ts";
 import { finishStopped, gateItem, mergeItem, publishItem, verifyItem } from "./gatekeeper.ts";
-import { addSpend, contentHash } from "./item.ts";
+import { addSpend, contentHash, logHandoff } from "./item.ts";
 import { judgeItem } from "./judge.ts";
 import type { CrewDeps, GatedItem, MergeResult, Spend, StepResult, Stop } from "./types.ts";
 
@@ -66,12 +66,19 @@ function overCap(deps: CrewDeps, stepId: StepId, prior: GatedItem): StepResult |
   return { costUsd: null, sessions: [], stop: { status: "parked", reason: "cost cap reached" } };
 }
 
+/** The Inspector's item reaches the Judge once: a later attempt is not a new handoff. */
+function logArrival({ deps, item, epochId }: Epoch, stepId: StepId): void {
+  if (stepId !== "judge" || !epochId.endsWith("-attempt-1")) return;
+  logHandoff(deps, item, { from: "inspector", to: "judge", reason: `finding: ${item.rule}` });
+}
+
 async function runStep(epoch: Epoch, context: OmegaDurableTaskStepHandlerContext): Promise<JsonValue> {
   const { deps, item, epochId, interrupted } = epoch;
   if (stopOf(context.priorResults)) return { skipped: true };
   const stepId = context.stepId as StepId;
   const about = { itemId: item.id, stepId, epochId };
   deps.log.event("step-start", { ...about, resumed: interrupted.includes(stepId) });
+  logArrival(epoch, stepId);
   const began = deps.now().getTime();
   const prior = context.priorResults as unknown as GatedItem;
   const result = overCap(deps, stepId, prior) ?? (await STEPS[stepId](deps, item, prior));
