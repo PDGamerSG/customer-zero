@@ -12,7 +12,7 @@ Add a signer without typing a name, and the code they need arrives like this:
 
 Customer Zero is for teams whose app sends signing, billing or invite emails. It renders the app's emails for a set of invented customers, finds the ones where a value did not come out whole, fixes the code, and proves the fix. It renders emails. It never sends one.
 
-> **Status, 23 December 2026:** the crew is being built today for the WeMakeDevs Night Shift hackathon. The six-hour run has not happened yet. Results will be added here from its log.
+> **Status, 23 December 2026:** the crew is being built today for the WeMakeDevs Night Shift hackathon. In a short trial it merged [its first fix](https://github.com/PDGamerSG/documenso/pull/2) into our fork without help. The six-hour run has not happened yet. Results will be added here from its log.
 
 ## What it finds
 
@@ -23,6 +23,8 @@ Customer Zero is for teams whose app sends signing, billing or invite emails. It
 | `Lucas Smith has invited you to sign`, a sample name left in the template | Rare: only when the sender's account has no name |
 
 Our first pass rendered 38 emails for 8 customers in 4 languages, 1,216 in all, in under 35 seconds. It gave 296 findings, which are 18 work items. Hindi, Tamil, emoji and 60-letter names all came through whole. The bugs are in empty values and quoted placeholders.
+
+Two customers were added later: a Hindi name spelled with an invisible joiner, and a name with a family emoji. The app's own input rule refuses both. That is a product decision, so the crew leaves it to a person.
 
 ## How it works
 
@@ -51,7 +53,7 @@ npm ci --ignore-scripts
 npm test
 ```
 
-With Tirion, a clone of the target app and its SonarQube project set up, the crew starts with:
+To run the crew you need Tirion, a clone of the target app and its SonarQube project. Set `AGENT_CMD` to the full path of `scripts/run-tirion.sh` and `TARGET_NODE` to the Node program of the target app. Then:
 
 ```bash
 npm run night -- --plug-after 10 -- --target targets/documenso.json --hours 6
