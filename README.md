@@ -71,7 +71,7 @@ Hindi, Tamil, emoji and 60-letter names came through whole. The bugs are in empt
 ## What went wrong
 
 - **The work ran out early.** The last fix was merged after 47 minutes. After that the crew only checked again every 15 minutes, as the plan had said it would. It adds no filler work.
-- **The crew's own check was too strict.** It refused two fixes for `You have rejected the document {documentName}`, a line that everyone who rejects a document gets. The code of both fixes looks right. In one, the check compared the invisible padding behind the preview line. In the other, it blamed the fix for the same defect in a different email. Both stay open in the official result.
+- **The crew's own check was too strict.** It refused two fixes for `You have rejected the document {documentName}`, a line that everyone who rejects a document gets. The code of both fixes looks right. In one, the check compared the invisible padding behind the preview line. In the other, it blamed the fix for the same defect in a different email. Both stay open in the official result. A later run on the repaired crew fixed them, see below.
 - **Pull request 7 fixes the headline only.** A sentence lower in the same email still starts with a gap when the sender has no name. The crew left that one for a person, because the cause is in the code that sends the email.
 - **We did not keep our own plan fully.** `runs/PLAN.md` says that nobody touches this repository's code during the run. We had Tirion write `npm run plug-test` and parts of the project site in separate folders, on their own branches, and we also wrote documents and cut the video. That work shared the machine and the Tirion plan with the crew. No code was merged to `main` in that time, and nobody touched the crew, its folder, the tagged code it ran or the fork.
 - **The Judge once left no valid verdict.** The crew tried the item again and then left it for a person.
@@ -80,7 +80,26 @@ Hindi, Tamil, emoji and 60-letter names came through whole. The bugs are in empt
 
 Fork pull requests [9](https://github.com/PDGamerSG/documenso/pull/9) and [11](https://github.com/PDGamerSG/documenso/pull/11) were refused twice each, at 66.7% coverage on new code. The gate was right. The crew's test showed the email only for the customer with no name, so half of the new condition was never run.
 
-The fault was in our design. The Builder was told the percentage, but the crew's own code refuses any change to that test. It had no way to pass, on any number of tries. Both pull requests stay open, as the night left them.
+The fault was in our design. The Builder was told the percentage, but the crew's own code refused any change to that test. It had no way to pass, on any number of tries. Both pull requests stay open, as the night left them.
+
+**What we changed after the night.** Tirion repaired the crew in [pull request 22](https://github.com/PDGamerSG/customer-zero/pull/22):
+
+- The proving test now also shows the email for an ordinary name.
+- When SonarQube asks for more coverage, the Builder is told the file, the line and the branch that no test runs. It may then add test cases. Code checks that every line of the first test is still there.
+- The crew's own check ignores invisible padding, and does not blame a fix for a defect that another email already had.
+
+SonarQube found a slow regular expression in that repair, and Tirion replaced it before the merge.
+
+**Then we let the repaired crew try again,** in two short runs from 20:52 to 21:15. They are not part of the night, and their results are not in the table above. All four refused fixes passed SonarQube on the first try and were merged as new pull requests:
+
+| Pull request | What the customer got | What they get now |
+|---|---|---|
+| [13](https://github.com/PDGamerSG/documenso/pull/13) | `Zoë 🚀 O’Brien has rejected the document {documentName}` | `Zoë 🚀 O’Brien has rejected the document "Lease.pdf"` |
+| [14](https://github.com/PDGamerSG/documenso/pull/14) | `You have rejected the document {documentName}` | `You have rejected the document "Lease.pdf"` |
+| [15](https://github.com/PDGamerSG/documenso/pull/15) | A line that says only `by` | No empty line. The night's version of this fix was refused as pull request 9 |
+| [16](https://github.com/PDGamerSG/documenso/pull/16) | `Lucas Smith has removed you from the document` | `The sender has removed you from the document`. The night's version was refused as pull request 11 |
+
+The gate refused nothing in these runs. So they do not show a refusal repaired within one run. They show that the night's refusals pointed at a fault, the crew was repaired, and the next run passed. The logs are in [runs/followup](runs/followup).
 
 ## How it works
 
