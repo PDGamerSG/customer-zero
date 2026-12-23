@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -28,8 +28,9 @@ if (option("--only-customers") === "crash") { console.error("went wrong"); proce
 const adapter = join(root, "adapter.mjs");
 writeFileSync(adapter, ADAPTER);
 const config = { name: "app", nodeBinary: process.execPath, adapter, langs: ["en"] } as TargetConfig;
-const out = join(root, "out");
-const render = createRenderCases(config, join(root, "customers.json"), out);
+const state = join(root, "state");
+const out = join(state, "renders");
+const render = createRenderCases(config, join(root, "customers.json"), state);
 const input = { dir: root, caseId: "welcome", langs: ["en", "de"] };
 
 test("renders a checkout and leaves no file behind", async () => {
@@ -48,7 +49,18 @@ test("renders a checkout and leaves no file behind", async () => {
   assert.deepEqual(readdirSync(out), []);
 });
 
-test("rejects when a line is missing or the adapter fails", async () => {
-  await assert.rejects(render({ ...input, caseId: null, customers: ["ordinary", "lost"] }), /No line for lost in en/);
-  await assert.rejects(render({ ...input, customers: ["crash"] }), /Rendering failed: went wrong/);
+const privateLog = () => readFileSync(join(state, "private/render-errors.log"), "utf8");
+
+test("a missing line is named in our own words", async () => {
+  await assert.rejects(render({ ...input, caseId: null, customers: ["ordinary", "lost"] }), {
+    message: "Rendering failed: the adapter wrote 2 lines, no line for lost in en; see private/render-errors.log",
+  });
+});
+
+test("the adapter's stderr stays out of the error and is kept privately", async () => {
+  await assert.rejects(render({ ...input, customers: ["crash"] }), (error: Error) => {
+    assert.match(error.message, /^Rendering failed: the adapter wrote 2 lines; see private/);
+    return !error.message.includes("went wrong");
+  });
+  assert.match(privateLog(), /went wrong/);
 });

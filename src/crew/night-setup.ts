@@ -58,7 +58,7 @@ export function realTools(setup: Setup, env: NodeJS.ProcessEnv): Tools {
     }),
     github: createGitHub({ repo: crew.forkRepo, baseBranch: crew.baseBranch, checkName: loaded.checkName }),
     sonar: createSonar({ projectKey: loaded.sonarProjectKey }),
-    render: createRenderCases(config, options.customersPath, join(workDir(options), "renders")),
+    render: createRenderCases(config, options.customersPath, workDir(options)),
     renderPass: (outFile, renderOptions) =>
       renderTarget(config, options.customersPath, outFile, renderOptions),
     runTargetCommand: createTargetCommand({ nodeBinary: crew.nodeBinary, env }),

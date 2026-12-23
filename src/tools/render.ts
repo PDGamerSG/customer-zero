@@ -3,8 +3,7 @@ import { mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { CaseRender, RenderCases } from "../crew/types.ts";
 import { inspect, renderTarget, type TargetConfig, type TargetLine } from "../target.ts";
-
-const STDERR_TAIL_CHARS = 2000;
+import { renderFailure } from "./render-failure.ts";
 
 function toCaseRender(line: TargetLine): CaseRender {
   const { caseId, customerId, lang } = line;
@@ -18,7 +17,7 @@ function missingLine(lines: TargetLine[], customers: string[], langs: string[]):
   const found = new Set(lines.map(({ customerId, lang }) => JSON.stringify([customerId, lang])));
   for (const customer of customers) {
     const lang = langs.find((one) => !found.has(JSON.stringify([customer, one])));
-    if (lang !== undefined) return `No line for ${customer} in ${lang}`;
+    if (lang !== undefined) return `no line for ${customer} in ${lang}`;
   }
   return null;
 }
@@ -27,8 +26,9 @@ function missingLine(lines: TargetLine[], customers: string[], langs: string[]):
 export function createRenderCases(
   config: TargetConfig,
   customersPath: string,
-  outDir: string,
+  stateDir: string,
 ): RenderCases {
+  const outDir = join(stateDir, "renders");
   return async ({ dir, caseId, customers, langs }) => {
     await mkdir(outDir, { recursive: true });
     const out = resolve(join(outDir, `render-${randomUUID()}.jsonl`));
@@ -36,8 +36,8 @@ export function createRenderCases(
     try {
       const target = { ...config, repoPath: dir, langs };
       const { ok, lines, stderr } = await renderTarget(target, customersPath, out, options);
-      const problem = ok ? missingLine(lines, customers, langs) : "Rendering failed";
-      if (problem !== null) throw new Error(`${problem}: ${stderr.slice(-STDERR_TAIL_CHARS)}`);
+      const missing = missingLine(lines, customers, langs);
+      if (!ok || missing !== null) throw await renderFailure(stateDir, stderr, lines.length, missing);
       return lines.map((line) => toCaseRender(line));
     } finally {
       await rm(out, { force: true });
