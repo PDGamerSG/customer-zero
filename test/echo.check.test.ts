@@ -177,14 +177,9 @@ test("raw-placeholder: flags code values and tags on the subject", () => {
     },
     sampleDefaults: [],
   });
-  assert.deepEqual(findings.map(({ evidence }) => evidence).sort(), [
-    "${total}",
-    "Invalid Date",
-    "NaN",
-    "[object Object]",
-    "undefined",
-    "{{name}}",
-  ]);
+  const byText = (first: string, second: string) => first.localeCompare(second, "en");
+  const expected = ["${total}", "Invalid Date", "NaN", "[object Object]", "undefined", "{{name}}"];
+  assert.deepEqual(findings.map(({ evidence }) => evidence).sort(byText), expected.sort(byText));
 });
 
 test("raw-placeholder: accepts null, supplied braces and ordinary braces", () => {

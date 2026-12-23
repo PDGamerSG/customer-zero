@@ -56,6 +56,10 @@ function normalize(text: string): string {
   return collapseWhitespace(text).trim();
 }
 
+function compareText(first: string, second: string): number {
+  return first.localeCompare(second, "en");
+}
+
 function finding(
   surface: Surface,
   rule: RuleId,
@@ -207,7 +211,7 @@ function buildSurface(input: EchoInput, where: Where): Surface {
   const fields = Object.keys(values).filter((field) => marker.includes(markerFor(field)));
   const emptyFields = fields
     .filter((field) => input.values[field] === "" || input.values[field] === null)
-    .sort();
+    .sort(compareText);
   const output = surfaceText(input.output, where);
   const { sampleDefaults } = input;
   return { where, marker, output, values, fields, emptyFields, sampleDefaults };
@@ -217,9 +221,9 @@ function compareFindings(first: Finding, second: Finding): number {
   const rank = (rule: RuleId): number => ECHO_RULES.findIndex(({ id }) => id === rule);
   return (
     rank(first.rule) - rank(second.rule) ||
-    (first.field ?? "").localeCompare(second.field ?? "", "en") ||
+    compareText(first.field ?? "", second.field ?? "") ||
     SURFACES.indexOf(first.where) - SURFACES.indexOf(second.where) ||
-    first.evidence.localeCompare(second.evidence, "en")
+    compareText(first.evidence, second.evidence)
   );
 }
 
