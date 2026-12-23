@@ -1,0 +1,23 @@
+# SonarQube on this project
+
+## What is checked
+- **This repository:** `src/` and `adapters/`, on every pull request and on `main`. The gate is the default "Sonar way": 80% coverage on new code and no new bugs, vulnerabilities or unreviewed hotspots. We did not change it.
+- **Coverage leaves out `adapters/`.** Adapters only run beside a separate clone of the target app, so the tests here cannot reach them. They are still analysed for bugs and vulnerabilities.
+- **The documenso fork:** `packages/email` and `packages/lib`, on every pull request. The crew merges only after this gate has passed on the exact commit.
+
+## What it caught in our own code
+Pull requests 1 to 3 were merged before SonarQube was connected. Its first gate on `main`, at 13:07 IST on 23 December, was **red**.
+
+| Rule | What it said | Where | Fixed in |
+|---|---|---|---|
+| S7727, bug | A function is passed straight to `.map(...)` | `src/customers.ts`, `adapters/documenso/render-cli.mjs` | #4, #5 |
+| S2871, critical bug | A list is sorted with no compare function | `adapters/documenso/render-cli.mjs` | #4 |
+| S6505, vulnerability | `npm ci` runs install scripts in CI | `.github/workflows/ci.yml` | #5 |
+| S7637, vulnerability | A CI action is not pinned to a commit | `.github/workflows/ci.yml` | #5 |
+| S8707, vulnerability | A path from the command line can leave the project folder | `src/customers.ts`, `adapters/documenso/boot.mjs`, `adapters/documenso/render-cli.mjs` | #5 |
+
+**The lesson:** pull request 4 passed its own gate, and `main` was still red after the merge. A pull request is judged on its own new lines only. So a green pull request is not enough, and we read the gate of `main` after each merge as well.
+
+## What the agents may not do
+- The crew reads SonarQube's public results. It holds no SonarQube token, so it cannot change the status of an issue or the gate.
+- Tirion never sees a GitHub or SonarQube token. It starts with an emptied environment.
