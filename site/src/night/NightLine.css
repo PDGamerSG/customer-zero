@@ -1,0 +1,84 @@
+.NightLine {
+  --name-width: 11rem;
+  /* Room for a mark at either end of the line. */
+  --edge: 12px;
+  /* Its own stack, so that nothing in it can cover the panel. */
+  isolation: isolate;
+  margin-bottom: var(--space-4);
+}
+
+@media (min-width: 62rem) {
+  .NightLine {
+    --name-width: 16rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .NightLine {
+    animation: NightLine-wipe 900ms ease-out;
+  }
+}
+
+@keyframes NightLine-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.NightLine-tall {
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.NightLine-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--night);
+}
+
+.NightLine-row {
+  position: relative;
+  min-height: 1.75rem;
+  margin-left: calc(var(--name-width) + var(--edge));
+  margin-right: var(--edge);
+}
+
+.NightLine-row > * {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.NightLine-row:has(.NightLine-cut) {
+  min-height: 44px;
+}
+
+.NightLine-cut {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--tint);
+  background: var(--night);
+  cursor: pointer;
+}
+
+.NightLine-hours,
+.NightLine-quiet {
+  color: var(--tint);
+}
+
+.NightLine-body {
+  position: relative;
+}
+
+.NightLine-judged {
+  padding-block: var(--space-3) var(--space-2);
+}
+
+.NightLine-lanes {
+  position: relative;
+  padding: 0;
+  list-style: none;
+}

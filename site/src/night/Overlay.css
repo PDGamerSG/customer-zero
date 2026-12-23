@@ -1,0 +1,33 @@
+.Overlay {
+  position: absolute;
+  top: 0;
+  left: calc(var(--name-width) + var(--edge));
+  width: calc(100% - var(--name-width) - 2 * var(--edge));
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.Overlay-front {
+  z-index: 1;
+}
+
+.Overlay-hatch {
+  stroke: var(--tint);
+  stroke-width: 1;
+  opacity: 0.4;
+}
+
+.Overlay-grid {
+  stroke: var(--tint);
+  opacity: 0.2;
+}
+
+.Overlay-gap {
+  fill: var(--night);
+}
+
+.Overlay-edge {
+  stroke: var(--paper);
+  stroke-width: 1;
+}

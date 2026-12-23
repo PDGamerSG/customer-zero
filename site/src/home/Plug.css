@@ -1,0 +1,15 @@
+.plug {
+  margin-top: var(--space-7);
+  padding-bottom: var(--space-7);
+  background: var(--night);
+  color: var(--paper);
+}
+
+.plug-inner p {
+  max-width: 34em;
+  margin-bottom: var(--space-3);
+}
+
+.plug :focus-visible {
+  outline-color: var(--paper);
+}

@@ -1,0 +1,11 @@
+.ItemName {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ItemName-customer {
+  display: block;
+  color: var(--tint);
+  font-weight: var(--body-weight);
+}

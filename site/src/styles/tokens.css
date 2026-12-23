@@ -1,0 +1,48 @@
+/*
+ * The window envelope: security print inside, and a window that shows a name or nothing.
+ *
+ * Text pairs, all at least 4.5:1:
+ *   ink on paper, sheet, tint
+ *   ink-soft, stamp, clear on paper, sheet (never on tint or night)
+ *   paper, sheet, tint on night
+ */
+:root {
+  --paper: #ffffff;
+  --sheet: #eef2fa;
+  --tint: #bccbeb;
+  --ink: #14276b;
+  --ink-soft: #4b5c96;
+  --night: #0a1440;
+  /* Defects only, never decoration. */
+  --stamp: #d3212f;
+  /* Passed only. */
+  --clear: #1c7a54;
+
+  --font: "Anek Latin Variable", "Anek Devanagari Variable", "Anek Tamil Variable", system-ui,
+    sans-serif;
+  --display-stretch: 75%;
+  --display-weight: 700;
+  --display-leading: 0.92;
+  --body-stretch: 100%;
+  --body-weight: 400;
+  --body-leading: 1.5;
+
+  --step-0: clamp(1.0625rem, 1.019rem + 0.19vw, 1.1875rem);
+  --step-1: clamp(1.3125rem, 1.2rem + 0.5vw, 1.625rem);
+  --step-2: clamp(1.625rem, 1.38rem + 1.1vw, 2.375rem);
+  --step-3: clamp(2.125rem, 1.6rem + 2.4vw, 3.75rem);
+  --step-4: clamp(2.75rem, 1.6rem + 5.2vw, 6.5rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  --space-6: 4rem;
+  --space-7: clamp(4rem, 3rem + 6vw, 8rem);
+
+  /* Envelope windows and the controls that sit in them, nothing else. */
+  --radius-window: 14px;
+  /* The only shadow: a letter sliding out of an envelope. */
+  --lift: 0 18px 32px -20px rgb(10 20 64 / 0.45);
+}

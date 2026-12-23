@@ -1,0 +1,81 @@
+.emaildialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: var(--night);
+  opacity: 0.6;
+  transition: opacity 180ms ease-out;
+}
+
+.emaildialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(42rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-window);
+  background: var(--paper);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms ease-out;
+}
+
+.emaildialog[data-starting-style],
+.emaildialog[data-ending-style] {
+  opacity: 0;
+  transform: translate(-50%, -48%);
+}
+
+.emaildialog-backdrop[data-starting-style],
+.emaildialog-backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.emaildialog-title {
+  font-size: var(--step-2);
+  overflow-wrap: anywhere;
+}
+
+.emaildialog-who {
+  color: var(--ink-soft);
+}
+
+.emaildialog-letter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.emaildialog-letter p:first-child {
+  font-weight: 700;
+}
+
+.emaildialog-findings {
+  padding-left: 1.25em;
+  color: var(--stamp);
+  overflow-wrap: anywhere;
+}
+
+.emaildialog-whole {
+  color: var(--clear);
+  font-weight: 700;
+}
+
+.emaildialog-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.emaildialog-close {
+  margin-left: auto;
+}

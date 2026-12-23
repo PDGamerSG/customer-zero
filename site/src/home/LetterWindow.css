@@ -1,0 +1,64 @@
+.letterwindow {
+  position: relative;
+  width: 100%;
+  max-width: 46rem;
+  padding-bottom: 3rem;
+}
+
+/* One grid cell for every letter: the tallest sets the height. */
+.letterwindow-cut {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 12rem;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-window);
+  background: var(--paper);
+}
+
+.letterwindow-cut > * {
+  grid-area: 1 / 1;
+}
+
+.letterwindow-sizer {
+  visibility: hidden;
+}
+
+.letterwindow-letter {
+  box-shadow: var(--lift);
+  transform: translateY(0);
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  @starting-style {
+    transform: translateY(105%);
+  }
+}
+
+.letterwindow-letter.is-leaving {
+  transform: translateY(-105%);
+}
+
+.letterwindow-stamp,
+.letterwindow-whole {
+  position: absolute;
+  right: var(--space-2);
+  bottom: 0;
+  font-weight: 700;
+}
+
+.letterwindow-stamp {
+  padding: var(--space-1) var(--space-3);
+  border: 3px solid var(--stamp);
+  color: var(--stamp);
+  font-size: var(--step-1);
+  font-stretch: var(--display-stretch);
+  transform: rotate(8deg);
+  /* No fill, so it sits just across the window's lower corner. */
+  bottom: 1.25rem;
+}
+
+.letterwindow-whole {
+  padding: var(--space-1) var(--space-3);
+  background: var(--sheet);
+  color: var(--clear);
+}

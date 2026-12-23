@@ -1,0 +1,78 @@
+.hero {
+  position: relative;
+  min-height: calc(100vh - 4rem);
+  min-height: calc(100svh - 4rem);
+  padding: var(--space-5) var(--space-3);
+  overflow: hidden;
+}
+
+.hero-folds {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  opacity: 0.18;
+  pointer-events: none;
+}
+
+.hero-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: 76rem;
+  margin-inline: auto;
+}
+
+.hero-title {
+  max-width: 14.5em;
+  padding: var(--space-3) var(--space-4);
+  background: var(--sheet);
+  font-weight: 800;
+}
+
+.hero-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hero-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 100%;
+  padding: var(--space-3);
+  background: var(--sheet);
+}
+
+.hero-note {
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: var(--sheet);
+}
+
+/* The window on the left, the controls level with its top on the right. */
+@media (min-width: 62rem) {
+  .hero-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+
+  .hero-inner > * {
+    justify-self: start;
+  }
+
+  .hero-inner > .hero-title,
+  .hero-inner > .hero-note {
+    grid-column: 1 / -1;
+  }
+}

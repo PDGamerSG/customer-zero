@@ -1,0 +1,73 @@
+.LaneRow {
+  position: relative;
+}
+
+.LaneRow-lane {
+  display: grid;
+  grid-template-columns: var(--name-width) minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--tint) 25%, transparent);
+  background: transparent;
+  text-align: left;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.LaneRow-lane:focus-visible {
+  outline-offset: -3px;
+}
+
+.LaneRow-lane > .ItemName {
+  padding-right: var(--space-2);
+}
+
+.LaneRow-track {
+  width: calc(100% - 2 * var(--edge));
+  height: 44px;
+  margin-inline: var(--edge);
+  overflow: visible;
+}
+
+.LaneRow-bar {
+  fill: var(--tint);
+  /* Keeps a very short piece of work visible. */
+  stroke: var(--tint);
+  stroke-width: 1;
+  transform: translateY(-3px);
+}
+
+.LaneRow-marks {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--name-width) + var(--edge));
+  right: var(--edge);
+  pointer-events: none;
+}
+
+.LaneRow-mark {
+  position: absolute;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.LaneRow-positioner {
+  z-index: 10;
+}
+
+.LaneRow-tip {
+  padding: var(--space-2) var(--space-3);
+  background: var(--paper);
+  color: var(--ink);
+}

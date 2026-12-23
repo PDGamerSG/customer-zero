@@ -1,0 +1,6 @@
+{"ts":"2026-12-23T08:47:30.787Z","kind":"driver-start","pid":37910,"restart":0}
+{"ts":"2026-12-23T08:47:32.826Z","kind":"plug-planned","options":{"plugAfterMin":10,"plugStep":"fix","plugFallbackMin":40,"restartWaitSec":30}}
+{"ts":"2026-12-23T09:01:32.265Z","kind":"plug-pulled","pid":37910,"itemId":"6afdc4e5354b0a1e","stepId":"fix","runningForSec":20,"fallback":false}
+{"ts":"2026-12-23T09:01:32.275Z","kind":"driver-exit","pid":37910,"code":null,"signal":"SIGKILL"}
+{"ts":"2026-12-23T09:01:32.277Z","kind":"driver-start","pid":55767,"restart":1}
+{"ts":"2026-12-23T15:02:48.743Z","kind":"driver-exit","pid":55767,"code":0,"signal":null}

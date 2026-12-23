@@ -1,0 +1,23 @@
+.Footer {
+  width: 100%;
+  max-width: 76rem;
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--tint);
+}
+
+.Footer-links {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.Footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+}

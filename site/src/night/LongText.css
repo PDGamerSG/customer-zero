@@ -1,0 +1,14 @@
+.LongText {
+  overflow-wrap: anywhere;
+}
+
+.LongText-more {
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--tint);
+  border-radius: var(--radius-window);
+  background: transparent;
+  white-space: nowrap;
+  cursor: pointer;
+}

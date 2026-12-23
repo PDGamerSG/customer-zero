@@ -1,0 +1,23 @@
+.home-section {
+  width: 100%;
+  max-width: 78rem;
+  margin-inline: auto;
+  padding: var(--space-7) var(--space-3) 0;
+}
+
+.home-section > h2 {
+  margin-bottom: var(--space-4);
+}
+
+.home-wall {
+  min-height: 1px;
+}
+
+.home-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: inherit;
+  text-underline-offset: 0.2em;
+}

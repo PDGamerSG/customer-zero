@@ -1,0 +1,20 @@
+.Envelope {
+  padding: var(--space-3);
+  background-color: var(--tint);
+  color: var(--ink);
+}
+
+.Envelope figcaption {
+  display: inline-block;
+  margin-bottom: var(--space-2);
+  padding-inline: var(--space-2);
+  background: var(--paper);
+}
+
+.Envelope p {
+  padding: var(--space-3);
+  border-radius: var(--radius-window);
+  background: var(--paper);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

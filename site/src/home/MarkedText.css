@@ -1,0 +1,38 @@
+.markedtext {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.markedtext-mark {
+  background: none;
+  color: inherit;
+}
+
+.markedtext-slot {
+  display: inline-block;
+  width: 5.5em;
+  max-width: 100%;
+  height: 1.1em;
+  vertical-align: text-bottom;
+}
+
+.markedtext-box .markedtext-mark {
+  outline: 2px dashed var(--stamp);
+  outline-offset: 1px;
+}
+
+.markedtext-box .markedtext-slot {
+  border: 2px dashed var(--stamp);
+}
+
+.markedtext-underline .markedtext-mark {
+  text-decoration: underline;
+  text-decoration-color: var(--stamp);
+  text-decoration-thickness: 0.1em;
+  text-underline-offset: 0.12em;
+}
+
+.markedtext-underline .markedtext-slot {
+  width: 3em;
+  border-bottom: 0.1em solid var(--stamp);
+}
