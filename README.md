@@ -65,7 +65,7 @@ The first three roles list and render the emails and check every value. The Judg
 | Fixed, passed by SonarQube and merged | **4** |
 | Refused by SonarQube, each on two tries | 2 |
 | Refused by the crew's own check | 2 |
-| Left for a person, with the reason | 23, the four refused ones included |
+| Left for a person, with the reason | 23, in 10 groups, the four refused ones included |
 | Planned kill in the middle of a fix | 1, at 14:31:32 |
 | Finished steps that ran twice | **0** |
 | Agent cost, Tirion's estimate at API prices | $5.62 |
