@@ -4,14 +4,14 @@
 
 - Pallab Das ([@pdgamersg](https://github.com/PDGamerSG))
 
-Live link: [customer-zero.pallabdas.me](https://customer-zero.pallabdas.me/) (also at [customer-zero.onrender.com](https://customer-zero.onrender.com/))
+Live link: [customer-zero.pallabdas.me](https://customer-zero.pallabdas.me/)
 
 <p align="center">
   <img src="docs/images/hero.png" width="760"
        alt="The Customer Zero website. Headline: Read your app's emails before your customers do. Below it, an email that says Hi, then an empty red box, then you need to enter a verification code">
 </p>
 
-**Judges:** start with [JUDGING.md](JUDGING.md). It takes five minutes and needs no keys. You can also [see the night in your browser](https://customer-zero.pallabdas.me/night.html).
+**Judges:** start with [JUDGING.md](JUDGING.md). It takes five minutes and needs no keys. You can also [see the night in your browser](https://customer-zero.pallabdas.me/night.html). If that address does not open, the same site is at [customer-zero.onrender.com](https://customer-zero.onrender.com/).
 
 A contract lands in your inbox: "**Lucas Smith** on behalf of "Acme Legal" has invited you to sign". Nobody at Acme Legal is called Lucas Smith. He is a sample name in an email template of [documenso](https://github.com/documenso/documenso), an open-source signing app with 16,000 stars. When the sender's account has no name, the email uses his.
 
