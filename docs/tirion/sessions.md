@@ -1,0 +1,22 @@
+# Tirion sessions
+
+Tirion wrote the code in `src/`, `adapters/` and `test/`. Each session below is one conversation, continued with `--resume` when a review found something to change. Pull requests name their session.
+
+| Session | What it wrote | Landed in | Runs | How the runs ended | Cost estimate |
+|---|---|---|---:|---|---:|
+| `sess_0bbb93b9b8583adb` | Scaffold, customer list, echo check | #1 | 2 | 2 success | $0.77 |
+| `sess_64a02885a6717bf4` | Email tests and the gate on the documenso fork | [fork #1](https://github.com/PDGamerSG/documenso/pull/1) | 2 | 1 success, 1 permission_fail | $0.49 |
+| `sess_907eb1d43cfa26a3` | Ledger, run log, morning report | #2 | 2 | 2 success | $0.66 |
+| `sess_420e414d5336bcc0` | documenso adapter, rendering, work items | #3 | 3 | 2 success, 1 permission_fail | $2.28 |
+| `sess_69a2d200a7140936` | Agent runner, driver lock, step events | #6 | 2 | 1 permission_fail, 1 success | $0.62 |
+| `sess_8a307ecdbc40f0e3` | Git, GitHub and SonarQube tools | #6 | 1 | 1 success | $0.65 |
+| `sess_b9b0e983977fdf3d` | Checks for typed text that could abuse an email | #4 | 3 | 1 permission_fail, 2 success | $1.55 |
+| `sess_40b6a860b7fee4dc` | Judge, Builder, Gatekeeper, proof card | #6 | 1 | 1 permission_fail | $1.28 |
+| `sess_78cdaf921db3a0a0` | Findings of our own SonarQube scans | #5 | 6 | 5 success, 1 permission_fail | $2.17 |
+| `sess_78be914193ac7f22` | Durable task on Omega, kill test | #6 | 1 | 1 permission_fail | $1.33 |
+
+- Model: `claude-sonnet-5-6`. The cost is Tirion's own estimate at API prices. The runs were covered by a flat plan, so nobody was billed that amount.
+- `permission_fail` means that Tirion asked for one command that the sandbox refuses, and the run ended there. The files were usually complete by then. A review and the tests decided what was kept.
+- Short sessions that stopped before any edit are left out.
+- Every run was started by [scripts/run-tirion.sh](../../scripts/run-tirion.sh): no network, a required sandbox, no approval bypass.
+- Claude Code planned the work, wrote the prompts, reviewed each change, ran the tests again outside the sandbox and opened the pull requests.
