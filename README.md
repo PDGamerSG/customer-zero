@@ -90,15 +90,16 @@ The fault was in our design. The Builder was told the percentage, but the crew's
 
 SonarQube found a slow regular expression in that repair, and Tirion replaced it before the merge.
 
-**Then we let the repaired crew try again,** in a separate 16-minute run at 20:52. It is not part of the night, and its results are not in the table above. Three of the four refused fixes passed SonarQube on the first try and were merged as new pull requests:
+**Then we let the repaired crew try again,** in two short runs from 20:52 to 21:15. They are not part of the night, and their results are not in the table above. All four refused fixes passed SonarQube on the first try and were merged as new pull requests:
 
 | Pull request | What the customer got | What they get now |
 |---|---|---|
 | [13](https://github.com/PDGamerSG/documenso/pull/13) | `Zoë 🚀 O’Brien has rejected the document {documentName}` | `Zoë 🚀 O’Brien has rejected the document "Lease.pdf"` |
 | [14](https://github.com/PDGamerSG/documenso/pull/14) | `You have rejected the document {documentName}` | `You have rejected the document "Lease.pdf"` |
 | [15](https://github.com/PDGamerSG/documenso/pull/15) | A line that says only `by` | No empty line. The night's version of this fix was refused as pull request 9 |
+| [16](https://github.com/PDGamerSG/documenso/pull/16) | `Lucas Smith has removed you from the document` | `The sender has removed you from the document`. The night's version was refused as pull request 11 |
 
-The fourth, from pull request 11, was found again, but the run ended before its turn. The log is in [runs/followup](runs/followup).
+The gate refused nothing in these runs. So they do not show a refusal repaired within one run. They show that the night's refusals pointed at a fault, the crew was repaired, and the next run passed. The logs are in [runs/followup](runs/followup).
 
 ## How it works
 

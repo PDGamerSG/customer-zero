@@ -29,7 +29,7 @@ In the official night the gate checked eight commits. It passed four, which were
 
 This was a fault in our crew. No line was uncovered, only one side of a condition: the test rendered the email for the customer with no name and never for an ordinary one. On pull request 9, for example, SonarQube counts 1 new line, all of it covered, and 2 new conditions, 1 of them not covered. The Builder was given the percentage, and the crew's own code refuses any change to the proving test, so it had no way to pass. Tirion repaired this after the night, in [pull request 22](https://github.com/PDGamerSG/customer-zero/pull/22). SonarQube also found a slow regular expression (S8786) in that repair. The gate passed all the same, and Tirion replaced the expression before the merge.
 
-In a separate follow-up run the repaired crew passed the gate on the first try with fork pull requests [13](https://github.com/PDGamerSG/documenso/pull/13), [14](https://github.com/PDGamerSG/documenso/pull/14) and [15](https://github.com/PDGamerSG/documenso/pull/15). Pull request 15 is the same defect as the refused pull request 9.
+In two short follow-up runs the repaired crew passed the gate on the first try with fork pull requests [13](https://github.com/PDGamerSG/documenso/pull/13), [14](https://github.com/PDGamerSG/documenso/pull/14), [15](https://github.com/PDGamerSG/documenso/pull/15) and [16](https://github.com/PDGamerSG/documenso/pull/16). Pull requests 15 and 16 fix the same defects as the refused pull requests 9 and 11.
 
 ## What the agents may not do
 - The crew reads SonarQube's public results. It holds no SonarQube token, so it cannot change the status of an issue or the gate.
