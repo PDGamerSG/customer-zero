@@ -8,7 +8,7 @@ test("the fakes carry one work item from checkout to merge", async () => {
   const git = createFakeGit();
   const github = createFakeGitHub((branch) => git.remote.get(branch) ?? null);
   const sonar = createFakeSonar();
-  const input = { branch: "fix/a", title: "t", body: "b" };
+  const input = { branch: "fix/a", title: "t", body: "b", headSha: "h" };
 
   await git.checkoutAt("slot", "fix/a", await git.baseSha());
   git.edit("slot", "b.ts", "a.ts");

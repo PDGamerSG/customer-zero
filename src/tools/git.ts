@@ -9,6 +9,8 @@ export type Git = {
   /** Makes `dir` a clean checkout of `branch` at exactly `sha`, whatever was there before. */
   checkoutAt(dir: string, branch: string, sha: string): Promise<void>;
   headSha(dir: string): Promise<string>;
+  /** The commits reachable from `toSha` and not from `fromSha`. */
+  commitCount(dir: string, fromSha: string, toSha: string): Promise<number>;
   /** Committed since `sinceSha`, uncommitted and untracked. */
   changedFiles(dir: string, sinceSha: string): Promise<string[]>;
   discard(dir: string): Promise<void>;
@@ -185,6 +187,10 @@ function headSha(context: Context, dir: string): Promise<string> {
   return gitLine(context, dir, "rev-parse", "HEAD");
 }
 
+async function commitCount(context: Context, dir: string, fromSha: string, toSha: string): Promise<number> {
+  return Number(await gitLine(context, dir, "rev-list", "--count", `${fromSha}..${toSha}`, "--"));
+}
+
 async function changedFiles(context: Context, dir: string, sinceSha: string): Promise<string[]> {
   const diff = ["diff", "--name-only", "--no-renames", "-z"];
   const outputs = [
@@ -262,6 +268,7 @@ export function createGit(options: GitOptions): Git {
       gitLine(context, repoPath, "rev-parse", "--verify", `refs/remotes/${remote}/${baseBranch}`),
     checkoutAt: (dir, branch, sha) => checkoutAt(context, resolve(dir), branch, sha),
     headSha: (dir) => headSha(context, dir),
+    commitCount: (dir, fromSha, toSha) => commitCount(context, dir, fromSha, toSha),
     changedFiles: (dir, sinceSha) => changedFiles(context, dir, sinceSha),
     discard: (dir) => resetAndClean(context, dir),
     commitAll: (dir, message) => commitAll(context, dir, message),

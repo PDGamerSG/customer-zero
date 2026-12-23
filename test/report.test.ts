@@ -104,6 +104,14 @@ Clean pairs: 1
   );
 });
 
+test("what the Judge cost is money spent", () => {
+  const verdict = { ...hindi, verdict: "deliberate", file: "a", line: 1, reason: "r", sessionId: null };
+  const events = [at(1, 0, "verdict", { ...verdict, cost_usd: 0.125 }), at(2, 1, "verdict", verdict)];
+  const data = buildReportData(events, none);
+  assert.equal(data.costUsd, 0.125);
+  assert.equal(data.fixResultsWithoutCost, 0);
+});
+
 test("a night with no findings prints its zeros", () => {
   const events = [at(1, 0, "pair-rendered", hindi), at(2, 1, "pair-clean", hindi)];
   const markdown = report(events);

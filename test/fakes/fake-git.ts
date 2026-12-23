@@ -21,6 +21,7 @@ export function createFakeGit(baseBranch = "main"): FakeGit {
     baseSha: 0,
     checkoutAt: 0,
     headSha: 0,
+    commitCount: 0,
     changedFiles: 0,
     discard: 0,
     commitAll: 0,
@@ -58,6 +59,16 @@ export function createFakeGit(baseBranch = "main"): FakeGit {
     async headSha(dir) {
       calls.headSha += 1;
       return at(dir).head;
+    },
+    async commitCount(_dir, fromSha, toSha) {
+      calls.commitCount += 1;
+      let count = 0;
+      let sha = toSha;
+      for (let commit = commits.get(sha); commit && sha !== fromSha; commit = commits.get(sha)) {
+        count += 1;
+        sha = commit.parent;
+      }
+      return count;
     },
     async changedFiles(dir, sinceSha) {
       calls.changedFiles += 1;

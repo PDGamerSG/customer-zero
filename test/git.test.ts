@@ -194,6 +194,16 @@ test("changedFiles, discard and commitAll leave the links alone", async () => {
   assert.equal(sh(slot, "ls-tree", "-r", "--name-only", "HEAD"), "app.txt\ncommitted.txt\npackages/app/code.txt");
 });
 
+test("commitCount counts the commits between two shas", async () => {
+  const { main, git, slot } = setUp([]);
+  const base = sh(main, "rev-parse", "HEAD");
+  await git.checkoutAt(slot, "fix/a", base);
+  assert.equal(await git.commitCount(slot, base, base), 0);
+  commit(slot, "a.txt", "a\n");
+  const head = commit(slot, "b.txt", "b\n");
+  assert.equal(await git.commitCount(slot, base, head), 2);
+});
+
 test("commitAll uses the configured author and runs no hooks", async () => {
   const { main, git, slot } = setUp([]);
   sh(main, "config", "user.email", "configured@example.com");

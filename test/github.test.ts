@@ -13,7 +13,7 @@ const open = {
 };
 const merged = { ...open, state: "MERGED", mergeCommit: { oid: "def" } };
 const closed = { ...open, number: 6, state: "CLOSED" };
-const input = { branch: "fix/a", title: "A fix", body: "why\n$(rm -rf /)" };
+const input = { branch: "fix/a", title: "A fix", body: "why\n$(rm -rf /)", headSha: "abc" };
 
 type Call = { args: string[]; body: string | null };
 
@@ -61,6 +61,16 @@ test("updates an open pull request and leaves a merged one as is", async () => {
   assert.equal(calls[1]?.body, input.body);
   assert.equal((await github.ensurePullRequest(input)).state, "MERGED");
   assert.deepEqual(commands(), ["list", "edit", "list"]);
+});
+
+test("takes the newest merged one, and only a merged one at this head stands for the input", async () => {
+  const newer = { ...merged, number: 9, headRefOid: "zzz" };
+  const found = setUp([merged, newer]);
+  assert.equal((await found.github.findPullRequest("fix/a"))?.number, 9);
+
+  const { github, commands } = setUp([newer], `${open.url}\n`, open);
+  assert.equal((await github.ensurePullRequest(input)).number, 7);
+  assert.deepEqual(commands(), ["list", "create", "view"]);
 });
 
 test("creates a pull request only when there is none", async () => {

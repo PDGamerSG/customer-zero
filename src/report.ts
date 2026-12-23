@@ -1,4 +1,5 @@
 import type { StatusCounts } from "./ledger.ts";
+import { escapeCell } from "./markdown.ts";
 import type { EventKind, GateResultData, LoggedEvent, PairData } from "./runlog.ts";
 
 /** A longer silence than this is a pause, not work. */
@@ -112,6 +113,7 @@ export function buildReportData(events: LoggedEvent[], ledgerCounts: StatusCount
   const pairs = [...rendered.values()];
   const results = ofKind(events, "fix-result").map(({ data }) => data);
   const costs = results.map(({ cost_usd }) => cost_usd).filter((cost) => Number.isFinite(cost));
+  const judged = ofKind(events, "verdict").map(({ data }) => data.cost_usd ?? 0);
   return {
     templates: new Set(pairs.map(({ templateId }) => templateId)).size,
     customers: new Set(pairs.map(({ customerId }) => customerId)).size,
@@ -124,7 +126,7 @@ export function buildReportData(events: LoggedEvent[], ledgerCounts: StatusCount
     parked: stillParked(events).length,
     restarts: ofKind(events, "run-resume").length,
     workingMs: workingTime(events),
-    costUsd: costs.reduce<number>((total, cost) => total + (cost ?? 0), 0),
+    costUsd: [...costs, ...judged].reduce<number>((total, cost) => total + (cost ?? 0), 0),
     fixResultsWithoutCost: results.length - costs.length,
     ledger: ledgerCounts,
   };
@@ -188,17 +190,6 @@ export function buildReportDetails(
   };
 }
 
-/** Keeps outside text, such as email text, inside its table cell and visible. */
-function cell(text: string): string {
-  return text
-    .replaceAll("\\", "\\\\")
-    .replaceAll("|", "\\|")
-    .replaceAll("<", "&lt;")
-    .replaceAll("\r\n", "\n")
-    .replaceAll("\r", "\n")
-    .replaceAll("\n", "<br>");
-}
-
 function row(cells: string[]): string {
   return `| ${cells.join(" | ")} |`;
 }
@@ -206,7 +197,7 @@ function row(cells: string[]): string {
 function table(headings: string[], rows: string[][]): string[] {
   if (rows.length === 0) return ["None (0)."];
   const divider = headings.map(() => "---");
-  return [row(headings), row(divider), ...rows.map((cells) => row(cells.map(cell)))];
+  return [row(headings), row(divider), ...rows.map((cells) => row(cells.map(escapeCell)))];
 }
 
 function formatDuration(ms: number): string {

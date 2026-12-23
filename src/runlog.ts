@@ -29,6 +29,15 @@ export type PairData = {
   itemId?: string;
 };
 export type FindingData = PairData & { rule: string; field?: string | null; where?: string };
+export type VerdictData = PairData & {
+  verdict: string;
+  file: string;
+  line: number;
+  reason: string;
+  /** Left out when the cost is not known. */
+  cost_usd?: number;
+  sessionId: string | null;
+};
 export type FixResultData = PairData & {
   ok: boolean;
   /** Left out when the cost is not known, which is not the same as zero. */
@@ -60,7 +69,7 @@ export type EventDataMap = {
   "pair-rendered": PairData;
   "pair-clean": PairData;
   finding: FindingData;
-  verdict: OpenData;
+  verdict: VerdictData;
   "fix-start": PairData;
   "fix-result": FixResultData;
   "gate-result": GateResultData;

@@ -12,7 +12,13 @@ export type PullRequest = {
   mergeSha: string | null;
 };
 export type ChecksState = "pending" | "passed" | "failed";
-export type PullRequestInput = { branch: string; title: string; body: string };
+export type PullRequestInput = {
+  branch: string;
+  title: string;
+  body: string;
+  /** A merged pull request stands for this input only when this was its head. */
+  headSha: string;
+};
 
 export type GitHub = {
   findPullRequest(branch: string): Promise<PullRequest | null>;
@@ -79,10 +85,16 @@ async function viewPullRequest(context: Context, number: number | string): Promi
   return toPullRequest(await view<RawPullRequest>(context, number, PR_FIELDS));
 }
 
-async function findPullRequest(context: Context, branch: string): Promise<PullRequest | null> {
+/** The branch's pull requests, the highest number first. */
+async function listPullRequests(context: Context, branch: string): Promise<PullRequest[]> {
   const filter = ["--head", branch, "--base", context.baseBranch, "--state", "all"];
   const output = await gh(context, "list", [...filter, "--json", PR_FIELDS]);
   const found = (JSON.parse(output) as RawPullRequest[]).map(toPullRequest);
+  return found.sort((a, b) => b.number - a.number);
+}
+
+async function findPullRequest(context: Context, branch: string): Promise<PullRequest | null> {
+  const found = await listPullRequests(context, branch);
   return (
     found.find(({ state }) => state === "OPEN") ??
     found.find(({ state }) => state === "MERGED") ??
@@ -95,8 +107,11 @@ async function updateBody(context: Context, number: number, body: string): Promi
 }
 
 async function ensurePullRequest(context: Context, input: PullRequestInput): Promise<PullRequest> {
-  const { branch, title, body } = input;
-  const existing = await findPullRequest(context, branch);
+  const { branch, title, body, headSha } = input;
+  const found = await listPullRequests(context, branch);
+  const existing =
+    found.find(({ state }) => state === "OPEN") ??
+    found.find((one) => one.state === "MERGED" && one.headSha === headSha);
   if (existing?.state === "OPEN") await updateBody(context, existing.number, body);
   if (existing) return existing;
   const args = ["--base", context.baseBranch, "--head", branch, "--title", title];

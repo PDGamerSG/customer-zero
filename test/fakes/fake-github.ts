@@ -38,11 +38,12 @@ export function createFakeGitHub(headOf?: (branch: string) => string | null): Fa
     const headSha = state === "OPEN" ? current(pullRequest) : pullRequest.headSha;
     return { number, url, state, headSha, mergeSha };
   };
-  const find = (branch: string): FakePullRequest | undefined => {
-    const ofBranch = fake.pullRequests.filter((pullRequest) => pullRequest.branch === branch);
+  /** The open one, else the newest merged one, with `headSha` if that is given. */
+  const find = (branch: string, headSha?: string): FakePullRequest | undefined => {
+    const ofBranch = fake.pullRequests.filter((pullRequest) => pullRequest.branch === branch).reverse();
     return (
       ofBranch.find(({ state }) => state === "OPEN") ??
-      ofBranch.find(({ state }) => state === "MERGED")
+      ofBranch.find((one) => one.state === "MERGED" && (!headSha || one.headSha === headSha))
     );
   };
   const open = (branch: string, title: string, body: string): FakePullRequest => {
@@ -73,9 +74,9 @@ export function createFakeGitHub(headOf?: (branch: string) => string | null): Fa
       const found = find(branch);
       return found ? publicView(found) : null;
     },
-    async ensurePullRequest({ branch, title, body }) {
+    async ensurePullRequest({ branch, title, body, headSha }) {
       calls.ensurePullRequest += 1;
-      const found = find(branch);
+      const found = find(branch, headSha);
       if (found?.state === "OPEN") found.body = body;
       return publicView(found ?? open(branch, title, body));
     },
