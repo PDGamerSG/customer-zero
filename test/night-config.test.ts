@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { parseNightOptions, readLimits, UsageError } from "../src/crew/night-options.ts";
+import { HELP, parseNightOptions, readLimits, UsageError } from "../src/crew/night-options.ts";
 import { loadCrewTarget } from "../src/crew/target-config.ts";
 
 const root = mkdtempSync(join(tmpdir(), "config-"));
@@ -79,6 +79,33 @@ test("refuses a wrong value", () => {
     [...base, "--no-gate"],
   ];
   for (const argv of wrong) assert.throws(() => parseNightOptions(argv), UsageError, argv.join(" "));
+});
+
+/** Exists on every Unix and is in none of the allowed folders. */
+const OUTSIDE = "/etc/hosts";
+const refused = (option: string) => ({
+  name: "UsageError",
+  message: new RegExp(`^${option}: .* is outside the allowed folders`),
+});
+
+test("refuses a --target outside the allowed folders", () => {
+  assert.throws(() => parseNightOptions(["--target", OUTSIDE]), refused("--target"));
+  const link = join(root, "link.json");
+  symlinkSync(OUTSIDE, link);
+  assert.throws(() => parseNightOptions(["--target", link]), refused("--target"));
+  assert.match(HELP, /Paths must be inside/);
+});
+
+test("refuses a --runs folder outside the allowed folders", () => {
+  assert.throws(() => parseNightOptions([...base, "--runs", "/definitely-elsewhere"]), refused("--runs"));
+});
+
+test("gives real paths, and allows a folder beside the project", () => {
+  const beside = join(projectDir, "..", "customer-zero-runs");
+  const options = parseNightOptions([...base, "--runs", beside]);
+  assert.ok(options !== "help");
+  assert.equal(options.runsDir, join(realpathSync(join(projectDir, "..")), "customer-zero-runs"));
+  assert.equal(options.stateDir, join(realpathSync(root), "state"));
 });
 
 test("takes the limits from the environment", () => {

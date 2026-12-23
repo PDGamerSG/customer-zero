@@ -1,6 +1,6 @@
-import { existsSync, realpathSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, resolve } from "node:path";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { pathInside } from "../safe-path.ts";
@@ -18,7 +18,9 @@ export const HELP = `node src/night.ts --target <file> [options]
   --cases <a,b>        only these cases
   --once               one pass, then the report, then exit
   --dry-run            render, inspect and judge only
-  --help               show this text`;
+  --help               show this text
+
+Paths must be inside the working folder, the folder that contains the project or the temporary folder.`;
 
 export class UsageError extends Error {
   override name = "UsageError";
@@ -78,30 +80,32 @@ function whole(value: string, name: string): number {
   return number;
 }
 
+/**
+ * The real path of a command-line value, refused outside the allowed folders. Nothing may touch
+ * the file system with the value itself, only with what this returns.
+ */
+function allowed(value: string, option: string): string {
+  const parent = fileURLToPath(new URL("../../..", import.meta.url));
+  try {
+    return pathInside(value, [process.cwd(), parent, tmpdir()]);
+  } catch (cause) {
+    throw new UsageError(`${option}: ${(cause as Error).message}`, { cause });
+  }
+}
+
 function file(value: string, option: string): string {
-  const path = resolve(value);
+  const path = allowed(value, option);
   if (!existsSync(path) || !statSync(path).isFile()) throw new UsageError(`${option}: no file ${path}`);
   return path;
 }
 
-/** A folder that exists or can be made, where the render adapter may write. */
+/** A folder that exists or can be made. */
 function folder(value: string, option: string): string {
-  const path = resolve(value);
+  const path = allowed(value, option);
   let existing = path;
   while (!existsSync(existing) && dirname(existing) !== existing) existing = dirname(existing);
   if (!statSync(existing).isDirectory()) throw new UsageError(`${option}: ${existing} is not a folder`);
   return path;
-}
-
-/** The render adapter refuses other places, so they are refused before the night starts. */
-function renderable(path: string, option: string): string {
-  const temporary = tmpdir();
-  const project = fileURLToPath(new URL("../..", import.meta.url));
-  try {
-    return pathInside(path, [process.cwd(), project, temporary, realpathSync(temporary)]);
-  } catch (cause) {
-    throw new UsageError(`${option}: ${(cause as Error).message}`, { cause });
-  }
 }
 
 function caseList(value: string): string[] {
@@ -119,11 +123,11 @@ export function parseNightOptions(argv: string[]): NightOptions | "help" {
   return {
     target: file(values.target, "--target"),
     hours: positive(values.hours, "--hours"),
-    stateDir: renderable(folder(values.state, "--state"), "--state"),
+    stateDir: folder(values.state, "--state"),
     runsDir: folder(values.runs, "--runs"),
     maxItems: whole(values["max-items"], "--max-items"),
     passMinutes: positive(values["pass-minutes"], "--pass-minutes"),
-    customersPath: renderable(file(values.customers, "--customers"), "--customers"),
+    customersPath: file(values.customers, "--customers"),
     ...(values.cases !== undefined && { cases: caseList(values.cases) }),
     once: values.once,
     dryRun: values["dry-run"],
