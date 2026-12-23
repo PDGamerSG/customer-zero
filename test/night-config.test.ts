@@ -62,6 +62,12 @@ test("reads the options and their defaults", () => {
   assert.equal(parseNightOptions(["--help"]), "help");
 });
 
+test("takes a case id with a dot", () => {
+  const options = parseNightOptions([...base, "--cases", "document-reminder.scheduled"]);
+  assert.ok(options !== "help");
+  assert.deepEqual(options.cases, ["document-reminder.scheduled"]);
+});
+
 test("refuses a wrong value", () => {
   const file = join(root, "file");
   writeFileSync(file, "");
@@ -72,6 +78,8 @@ test("refuses a wrong value", () => {
     [...base, "--max-items", "1.5"],
     [...base, "--pass-minutes", "soon"],
     [...base, "--cases", "../a"],
+    [...base, "--cases", "../x"],
+    [...base, "--cases", "a..b"],
     [...base, "--runs", join(file, "runs")],
     [...base, "--state", "/definitely-elsewhere"],
     [...base, "--customers", root],
