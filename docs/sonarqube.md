@@ -27,7 +27,9 @@ The fault was in our setup, not in the fix. The fork's workflow ran the tests bu
 
 In the official night the gate checked eight commits. It passed four, which were merged, and refused four: two tries each on pull requests [9](https://github.com/PDGamerSG/documenso/pull/9) and [11](https://github.com/PDGamerSG/documenso/pull/11). Both had 66.7% coverage on new code. The Builder had one more try on each and did not raise the number, so the crew left both open for a person.
 
-This was a fault in our crew. No line was uncovered, only one side of a condition: the test rendered the email for the customer with no name and never for an ordinary one. On pull request 9, for example, SonarQube counts 1 new line, all of it covered, and 2 new conditions, 1 of them not covered. The Builder was given the percentage, and the crew's own code refuses any change to the proving test, so it had no way to pass.
+This was a fault in our crew. No line was uncovered, only one side of a condition: the test rendered the email for the customer with no name and never for an ordinary one. On pull request 9, for example, SonarQube counts 1 new line, all of it covered, and 2 new conditions, 1 of them not covered. The Builder was given the percentage, and the crew's own code refuses any change to the proving test, so it had no way to pass. Tirion repaired this after the night, in [pull request 22](https://github.com/PDGamerSG/customer-zero/pull/22). SonarQube also found a slow regular expression (S8786) in that repair. The gate passed all the same, and Tirion replaced the expression before the merge.
+
+In a separate follow-up run the repaired crew passed the gate on the first try with fork pull requests [13](https://github.com/PDGamerSG/documenso/pull/13), [14](https://github.com/PDGamerSG/documenso/pull/14) and [15](https://github.com/PDGamerSG/documenso/pull/15). Pull request 15 is the same defect as the refused pull request 9.
 
 ## What the agents may not do
 - The crew reads SonarQube's public results. It holds no SonarQube token, so it cannot change the status of an issue or the gate.
