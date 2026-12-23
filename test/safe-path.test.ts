@@ -80,8 +80,21 @@ test("pathInside: compares real paths and ignores a missing root", () => {
   const linked = join(dir, "allowed-link", "file");
   const file = join(root, "file");
   assert.equal(pathInside(linked, [join(dir, "allowed-link")]), file);
-  assert.equal(pathInside(linked, [join(dir, "absent"), other, root]), file);
+  assert.equal(pathInside(file, [join(dir, "allowed-link")]), file);
+  assert.equal(pathInside(file, [join(dir, "absent"), other, root]), file);
   refused(join(dir, "absent", "file"), [join(dir, "absent")]);
+});
+
+test("pathInside: refuses a link outside every root, even one that points inside", () => {
+  refused(join(dir, "allowed-link", "file"), [other, root]);
+});
+
+test("pathInside: refuses an outside path without looking it up", () => {
+  // Looking this up would fail with ENOTDIR, which would be kept as the cause.
+  assert.throws(
+    () => pathInside(join(outsideDir, "file", "child"), [root]),
+    (error: Error) => error.cause === undefined,
+  );
 });
 
 test("pathInside: handles a root that ends with the separator", () => {
