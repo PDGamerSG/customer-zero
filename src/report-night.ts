@@ -71,9 +71,9 @@ function hourOf(ms: number): number {
 
 function emptyRows(hours: number[], checked: boolean): Map<number, HourRow> {
   const rows = new Map<number, HourRow>();
-  if (hours.length === 0) return rows;
-  const last = hours.reduce((latest, hour) => Math.max(latest, hour));
-  const first = hours.reduce((earliest, hour) => Math.min(earliest, hour));
+  // With no hours, the first is after the last, so there are no rows.
+  const last = hours.reduce((latest, hour) => Math.max(latest, hour), -Infinity);
+  const first = hours.reduce((earliest, hour) => Math.min(earliest, hour), Infinity);
   for (let hour = first; hour <= last; hour += HOUR_MS) {
     rows.set(hour, { hour: istTime(hour), emails: 0, checked, merged: 0, restarts: 0 });
   }

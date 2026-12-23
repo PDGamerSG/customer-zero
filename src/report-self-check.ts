@@ -60,6 +60,6 @@ export function selfCheckLine({ checked, whole, failed }: SelfCheck): string {
   const readers = checked === 1 ? "reader" : "readers";
   const line =
     `This report is an email too. We rendered it for ${checked} awkward ${readers} ` +
-    `before sending it: ${whole} of ${checked} came out whole.`;
+    `before saving it: ${whole} of ${checked} came out whole.`;
   return failed.length === 0 ? line : `${line} It did not for: ${failed.join(", ")}.`;
 }

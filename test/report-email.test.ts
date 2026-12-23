@@ -240,7 +240,7 @@ test("the real report is whole for every awkward reader, broken quotes and all",
   assert.deepEqual(result, { checked: 10, whole: 10, failed: [] });
   assert.equal(
     selfCheckLine(result),
-    "This report is an email too. We rendered it for 10 awkward readers before sending it: 10 of 10 came out whole.",
+    "This report is an email too. We rendered it for 10 awkward readers before saving it: 10 of 10 came out whole.",
   );
 });
 
@@ -356,6 +356,15 @@ test("two rules in one email give the plain ending, and rejected-at-input is lef
   };
   assert.match(sentence("empty-slot", "value-cut"), /That is not right\.$/);
   assert.match(sentence("rejected-at-input", "empty-slot", "empty-slot"), /There is a hole where I should be\.$/);
+});
+
+test("table headings do not break inside a word, while values still may", () => {
+  const { html } = renderReportEmail(inputOf(night), null, null);
+  const headings = html.match(/<th [^>]*>/g) ?? [];
+  assert.equal(headings.length, 4);
+  for (const heading of headings) assert.match(heading, /overflow-wrap:normal/);
+  assert.doesNotMatch(html, /<td [^>]*overflow-wrap|white-space:nowrap/);
+  assert.match(html, /<body style="[^"]*overflow-wrap:anywhere"/);
 });
 
 test("with checked cases the hours count emails checked, and say what counts as one", () => {

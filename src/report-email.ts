@@ -174,7 +174,9 @@ function factHtml({ label, value, link }: Fact): string {
 }
 
 function rowHtml(tag: "th" | "td", cells: string[]): string {
-  const inner = cells.map((cell) => `<${tag} style="${CELL}">${escapeHtml(cell)}</${tag}>`);
+  // The body lets long values break anywhere; a heading is our own short words, kept whole.
+  const style = tag === "th" ? `${CELL};overflow-wrap:normal` : CELL;
+  const inner = cells.map((cell) => `<${tag} style="${style}">${escapeHtml(cell)}</${tag}>`);
   return `<tr>${inner.join("")}</tr>`;
 }
 
