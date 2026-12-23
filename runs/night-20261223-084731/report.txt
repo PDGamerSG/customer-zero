@@ -1,0 +1,95 @@
+4 fixes merged, 10 need you, 8 things went wrong
+Good morning.
+
+Needs you
+23 parked items, in 10 groups.
+Text catalogue, every customer: Quotes make a placeholder print literally in "You must enter '{deleteMessage}' to proceed" (apps/remix/app/components/dialogs/admin-organisation-delete-dialog.tsx, apps/remix/app/components/dialogs/organisation-delete-dialog.tsx, apps/remix/app/components/dialogs/team-delete-dialog.tsx, apps/remix/a… (the rest is in the log)
+Text catalogue, every customer: Quotes make a placeholder print literally in "You must type '{deleteMessage}' to confirm" (apps/remix/app/components/dialogs/folder-delete-dialog.tsx, apps/remix/app/components/dialogs/organisation-email-domain-delete-dialog.tsx); an email render cannot prove it
+13 parked items for emoji-family: the app's own input rule refuses this customer's real name. Emails: bulk-send-complete.owner, document-cancel.admin-delete, document-cancel.cancelled, document-cancel.deleted, document-invite.first-send, document-invite.first-send-organisation, document-invite.resend, document-invite.resend-organisation, organisation-invite.member, organisation-join.member-joined, organisation-leave.member-left, recipient-removed-from-document.recipient, reset-password.done
+document-invite.first-send / missing-name: needs-person: needs a private look by a person
+document-invite.first-send-custom-message / missing-name: needs-person: The broken output can reach a recipient: when a sender's custom message contains a greeting such as "Hi {signer.name}, please sign" and the recipient has no name, the email reads "Hi , please sign". An empty name is a normal value: the Recipient.name column defaults to an empty string … (the rest is in the log)
+document-rejected.owner / missing-name: needs-person: The broken output can happen, but the fix belongs in the caller. A null name cannot occur because Recipient.name is a non-null column, but it defaults to an empty string, recipient input accepts an empty name (z.string().max(255) with no minimum), and neither token rejection nor reject… (the rest is in the log)
+document-rejected.owner / emoji: fix did not pass: raw-placeholder is still there in document-rejection-confirmed.recipient for ordinary in en
+document-invite.first-send-organisation / missing-name: needs-person: When an organisation sends a first signing invitation with sender details included and no custom message, and the sender has no name, the message body starts with a blank where the sender belongs: ` on behalf of "<team>" has invited you to sign the document "<title>".`. The caller buil… (the rest is in the log)
+document-rejection-confirmed.recipient / emoji: fix did not pass: the output for document-rejection-confirmed.recipient for ordinary in en changed. before: ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍… (the rest is in the log)
+2 parked items for missing-name: gate rejected: new_coverage is 66.7 (limit 80). Emails: organisation-invite.member, recipient-removed-from-document.recipient
+
+What went wrong tonight
+Log line 838. Crew error: item 634fbf2a4eb19c1e: The Judge left no valid customer-zero-verdict.json for item 634fbf2a4eb19c1e
+Log line 897. Failed fix: document-rejected.owner / emoji: raw-placeholder is still there in document-rejection-confirmed.recipient for ordinary in en
+Log line 1095. Restart: The run was resumed
+Log line 1107. Failed fix: document-rejection-confirmed.recipient / emoji: the output for document-rejection-confirmed.recipient for ordinary in en changed. before: ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​‍ ‌​… (the rest is in the log)
+Log line 1228. Gate rejection: organisation-invite.member / missing-name at c45405fbca839d60698d1befe7ce065fe40d0fde: new_coverage is 66.7 (limit 80)
+Log line 1234. Gate rejection: organisation-invite.member / missing-name at 4a8903de0971dfeac2e15f6a5dc06ee3dc45e1d7: new_coverage is 66.7 (limit 80)
+Log line 1280. Gate rejection: recipient-removed-from-document.recipient / missing-name at 1695213d3d6a3e53c2194011b488080777081f48: new_coverage is 66.7 (limit 80)
+Log line 1286. Gate rejection: recipient-removed-from-document.recipient / missing-name at 1107a1178325999ad6cb2400e4e99a65a6408e1c: new_coverage is 66.7 (limit 80)
+
+Complaints received overnight
+The customers are invented. Every quote is from an email the crew rendered tonight.
+
+From: A customer with no name
+About: document-invite.first-send-organisation
+Complaint: You wrote to me: "Lucas Smith on behalf of "Acme Legal" has invited you to sign" That is not right.
+The email now says: sender@example.com on behalf of "Acme Legal" has invited you to sign
+Pull request: https://github.com/PDGamerSG/documenso/pull/7
+Gate and commit: passed 2f966f37e53371b43c7144060e9e99302e93ca55
+
+From: A customer with no name
+About: document-reminder.scheduled
+Complaint: You wrote to me: "Hi ," There is a hole where I should be.
+The email now says: Continue by signing the document.
+Pull request: https://github.com/PDGamerSG/documenso/pull/8
+Gate and commit: passed 2b122841b7d4918264b8da735a997d12136bf0f8
+
+From: A customer with no name
+About: recipient-removed-by-admin.owner
+Complaint: You wrote to me: "has been removed from the document "Lease.pdf" by an administrator." There is a hole where I should be.
+The email now says: recipient@example.com has been removed from the document "Lease.pdf" by an administrator.
+Pull request: https://github.com/PDGamerSG/documenso/pull/10
+Gate and commit: passed da3dab8a26ab2e3d2d6bf72f7be58c5f78ac6d65
+
+From: A customer with no name
+About: reset-password.done
+Complaint: You wrote to me: "Hi, (sender@example.com) sender@example.com" There is a hole where I should be.
+The email now says: Hi, sender@example.com (sender@example.com) sender@example.com
+Pull request: https://github.com/PDGamerSG/documenso/pull/12
+Gate and commit: passed 108576349536381c7e28bfe6b37381e081713e00
+
+When the plug was pulled
+
+Resumed at: 23 Dec, 14:31 IST
+Step that was cut: fix
+Steps that were kept: judge, prove
+The cut step ran again: yes
+
+The night, hour by hour
+Hour | Emails checked | Fixes merged | Restarts
+23 Dec, 14:00 IST | 1140 | 3 | 1
+23 Dec, 15:00 IST | 1520 | 1 | 0
+23 Dec, 16:00 IST | 1520 | 0 | 0
+23 Dec, 17:00 IST | 1520 | 0 | 0
+23 Dec, 18:00 IST | 1520 | 0 | 0
+23 Dec, 19:00 IST | 1520 | 0 | 0
+23 Dec, 20:00 IST | 760 | 0 | 0
+One email for one customer counts as one, in all its languages. Each pass counts it again.
+
+Numbers
+Run: night-20261223-084731
+Templates: 38
+Customers: 10
+Pairs rendered: 380
+Clean: 320
+Findings: 72
+Findings of rule empty-slot: 16
+Findings of rule raw-placeholder: 20
+Findings of rule rejected-at-input: 26
+Findings of rule sample-default-leak: 10
+Fixes merged: 4
+Failed fixes: 2
+Fixes rejected by the gate: 4
+Parked for a person: 23
+Restarts seen: 1
+True working time: 0h 48m 50s
+Money spent: $5.6195 (fix results with no cost recorded: 0)
+248 hostile checks passed, 9 kinds of finding held for private review
+This report is an email too. We rendered it for 10 awkward readers before saving it: 10 of 10 came out whole.
