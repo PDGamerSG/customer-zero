@@ -9,3 +9,7 @@ dist/
 .tirion/
 *.log
 !runs/**/*.log
+
+# local reference material, not part of the project
+.reference/
+.state/
