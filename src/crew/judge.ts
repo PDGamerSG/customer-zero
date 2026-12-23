@@ -1,0 +1,74 @@
+import { readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import type { WorkItem } from "../target.ts";
+import type { AgentResult } from "../tools/agent.ts";
+import { runBuilderOrJudge, spendOf } from "./agent-step.ts";
+import { addSpend, checkoutItem, costField, pairOf } from "./item.ts";
+import { commonSlots, fillPrompt, findingSlots } from "./prompts.ts";
+import { VERDICTS } from "./types.ts";
+import type { CrewDeps, JudgeResult, Ruling, Spend, Stop, Verdict } from "./types.ts";
+
+const VERDICT_FILE = "customer-zero-verdict.json";
+const TRIES = 2;
+
+function isText(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+function toRuling(value: unknown): Ruling | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { verdict, file, line, reason } = value as Record<string, unknown>;
+  const known = VERDICTS.find((name) => name === verdict);
+  if (!known || !isText(file) || !isText(reason)) return null;
+  if (typeof line !== "number" || !Number.isInteger(line) || line < 1) return null;
+  return { verdict: known, file, line, reason };
+}
+
+/** Null when the file is missing or does not hold a valid verdict. */
+function readRuling(path: string): Ruling | null {
+  try {
+    return toRuling(JSON.parse(readFileSync(path, "utf8")));
+  } catch {
+    return null;
+  }
+}
+
+function stopFor(verdict: Verdict, reason: string): Stop | null {
+  if (verdict === "real-defect") return null;
+  const status = verdict === "needs-person" ? "parked" : "clean";
+  return { status, reason: `${verdict}: ${reason}` };
+}
+
+type Answer = { ruling: Ruling; result: AgentResult; spend: Spend };
+
+async function askJudge(deps: CrewDeps, item: WorkItem, dir: string): Promise<Answer> {
+  const prompt = fillPrompt("judge", { ...commonSlots(deps), ...findingSlots(deps, item) });
+  const path = join(dir, VERDICT_FILE);
+  const spent: Spend[] = [];
+  for (let attempt = 1; attempt <= TRIES; attempt += 1) {
+    rmSync(path, { force: true });
+    try {
+      const result = await runBuilderOrJudge(deps, item, "judge", attempt, "read-only", prompt);
+      spent.push(spendOf(result));
+      const ruling = readRuling(path);
+      if (ruling) return { ruling, result, spend: addSpend(...spent) };
+    } finally {
+      await deps.git.discard(dir);
+    }
+  }
+  throw new Error(`The Judge left no valid ${VERDICT_FILE} for item ${item.id}`);
+}
+
+export async function judgeItem(deps: CrewDeps, item: WorkItem): Promise<JudgeResult> {
+  await deps.git.fetch();
+  const baseSha = await deps.git.baseSha();
+  const dir = await checkoutItem(deps, item, baseSha);
+  const { ruling, result, spend } = await askJudge(deps, item, dir);
+  deps.log.event("verdict", {
+    ...pairOf(item),
+    ...ruling,
+    ...costField(spend.costUsd),
+    sessionId: result.sessionId,
+  });
+  return { ...ruling, baseSha, ...spend, stop: stopFor(ruling.verdict, ruling.reason) };
+}
