@@ -42,7 +42,7 @@ export type FixRow = PairData & {
 
 export type ParkedRow = PairData & { reason: string };
 
-type NeedsYouGroup = { count: number; customerId: string; reason: string; templates: string[] };
+export type NeedsYouGroup = { count: number; customerId: string; reason: string; templates: string[] };
 
 export type Problem = { line: number; what: string; detail: string };
 
@@ -101,7 +101,7 @@ function stillParked(events: LoggedEvent[]): ParkedRow[] {
 }
 
 /** One group for each customer and reason, in the order they were first parked. */
-function groupParked(rows: ParkedRow[]): NeedsYouGroup[] {
+export function groupParked(rows: ParkedRow[]): NeedsYouGroup[] {
   const groups = Map.groupBy(rows, ({ customerId, reason }) => JSON.stringify([customerId, reason]));
   return Array.from(groups.values(), (group) => {
     const [{ customerId, reason }] = group as [ParkedRow, ...ParkedRow[]];

@@ -32,11 +32,11 @@ function counted(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-function verdict({ fixed, needsYou, wrong }: ReportDetails): string {
+function verdict({ data, details }: ReportEmailInput): string {
   return [
-    counted(fixed.length, "fix merged", "fixes merged"),
-    counted(needsYou.length, "needs you", "need you"),
-    `${counted(wrong.length, "thing", "things")} went wrong`,
+    counted(details.fixed.length, "fix merged", "fixes merged"),
+    counted(data.needsYou, "needs you", "need you"),
+    `${counted(details.wrong.length, "thing", "things")} went wrong`,
   ].join(", ");
 }
 
@@ -53,12 +53,11 @@ function section(title: string, blocks: Block[], empty: string): Block[] {
   return [{ kind: "heading", text: title }, ...(blocks.length > 0 ? blocks : [line(empty)])];
 }
 
-function needsYouBlocks({ needsYou }: ReportDetails): Block[] {
-  const entries = needsYouEntries(needsYou);
-  const items = entries.map(({ text }) => line(text));
-  if (entries.length < needsYou.length) {
-    const groups = counted(entries.length, "group", "groups");
-    items.unshift(line(`${counted(needsYou.length, "item", "items")}, in ${groups}.`));
+function needsYouBlocks({ data, details }: ReportEmailInput): Block[] {
+  const items = needsYouEntries(details.needsYou).map(({ text }) => line(text));
+  if (data.needsYou < data.parked) {
+    const groups = counted(data.needsYou, "group", "groups");
+    items.unshift(line(`${counted(data.parked, "parked item", "parked items")}, in ${groups}.`));
   }
   return section("Needs you", items, "Nothing needs you.");
 }
@@ -134,9 +133,9 @@ function numberBlocks({ runId, data, details }: ReportEmailInput): Block[] {
 function blocksOf(input: ReportEmailInput, readerName: string | null, selfCheck: string | null): Block[] {
   const { details, complaints, plugs, hours } = input;
   return [
-    { kind: "title", text: verdict(details) },
+    { kind: "title", text: verdict(input) },
     line(greeting(readerName)),
-    ...needsYouBlocks(details),
+    ...needsYouBlocks(input),
     ...wrongBlocks(details),
     ...complaintBlocks(complaints),
     ...plugBlocks(plugs),
@@ -232,7 +231,7 @@ export function renderReportEmail(
   readerName: string | null,
   selfCheck: string | null,
 ): ReportEmail {
-  const subject = verdict(input.details);
+  const subject = verdict(input);
   const blocks = blocksOf(input, readerName, selfCheck);
   const text = `${blocks.map((block) => textOf(block)).join("\n")}\n`;
   return { subject, html: htmlPage(subject, blocks), text };

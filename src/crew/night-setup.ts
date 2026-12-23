@@ -1,8 +1,10 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { inspect } from "node:util";
 import { loadCustomers, type Customer } from "../customers.ts";
 import { openLedger, type Ledger } from "../ledger.ts";
+import { writeReportEmail } from "../report-files.ts";
 import { createRunLog, type RunLog } from "../runlog.ts";
 import { renderTarget } from "../target.ts";
 import { createAgent, killOrphanAgent, parseAgentCommand, type Agent } from "../tools/agent.ts";
@@ -150,6 +152,20 @@ function createNight(session: Session, run: Run, agent: Agent): Night {
   };
 }
 
+/** The report is written by now, so a failing email is noted and costs the night nothing. */
+function writeEmailSafely({ setup, io }: Session, log: RunLog, runDir: string): void {
+  try {
+    const { html } = writeReportEmail(runDir, setup.customers);
+    io.out(`Report email: ${html}`);
+  } catch (error) {
+    io.err(inspect(error));
+    // The log is published, and the error's message can hold a folder path.
+    const { code, name } = error as NodeJS.ErrnoException;
+    const message = `The report email was not written (${code ?? name})`;
+    log.event("crew-error", { where: "report email", message });
+  }
+}
+
 async function runSession(session: Session): Promise<void> {
   const { setup, tools, io, stop } = session;
   const { options, loaded, limits } = setup;
@@ -176,6 +192,7 @@ async function runSession(session: Session): Promise<void> {
     const runAs = crewAgents(plain, stateDir, run);
     const input = { runAs, log, ledger, runsDir, runId, stateDir, startedAt, maxRequests };
     const report = await writeReport(input);
+    writeEmailSafely(session, log, join(runsDir, runId));
     finish();
     io.out(`Report: ${report}`);
   } finally {
