@@ -1,0 +1,10 @@
+{
+  "name": "documenso",
+  "repoPath": "../targets/documenso",
+  "nodeBinary": "$TARGET_NODE",
+  "adapter": "adapters/documenso/render-cli.mjs",
+  "langs": ["en", "de", "fr", "ja"],
+  "testCommand": "npm run test -w @documenso/email",
+  "forkRepo": "PDGamerSG/documenso",
+  "baseBranch": "main"
+}
