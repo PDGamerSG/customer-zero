@@ -1,0 +1,14 @@
+.lettersheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-4);
+  background: var(--paper);
+}
+
+.lettersheet-title {
+  font-size: var(--step-1);
+  font-weight: 700;
+  line-height: 1.25;
+}

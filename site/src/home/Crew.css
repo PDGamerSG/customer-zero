@@ -1,0 +1,87 @@
+.crew-route {
+  padding: 0;
+  list-style: none;
+}
+
+/* The line runs at 2rem; the return loop sits to its left. */
+.crew-stop {
+  --mark: 1rem;
+  position: relative;
+  padding: 0 0 var(--space-6) 4rem;
+}
+
+.crew-stop::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2rem;
+  border-left: 3px solid var(--ink);
+}
+
+.crew-stop:first-child::before {
+  top: var(--mark);
+}
+
+.crew-stop:last-child::before {
+  bottom: auto;
+  height: var(--mark);
+}
+
+.crew-stop h3 {
+  position: relative;
+  margin-bottom: var(--space-2);
+}
+
+.crew-stop h3::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--mark) - 0.6rem);
+  left: calc(-2rem - 0.45rem);
+  width: 1.2rem;
+  height: 1.2rem;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--sheet);
+}
+
+.crew-stop p {
+  max-width: 34em;
+}
+
+.crew-tool {
+  color: var(--ink-soft);
+}
+
+/* The loop for a refused fix: from the Gatekeeper back up to the Builder. */
+.crew-stop-builder::after,
+.crew-stop-gatekeeper::after {
+  content: "";
+  position: absolute;
+  left: 0.5rem;
+  width: 1.5rem;
+  border-left: 3px dashed var(--ink);
+}
+
+.crew-stop-builder::after {
+  top: var(--mark);
+  bottom: 0;
+  border-top: 3px dashed var(--ink);
+  border-top-left-radius: var(--radius-window);
+}
+
+.crew-stop-gatekeeper::after {
+  top: 0;
+  height: var(--mark);
+  border-bottom: 3px dashed var(--ink);
+  border-bottom-left-radius: var(--radius-window);
+}
+
+.crew-stop-builder h3::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--mark) - 0.45rem);
+  left: calc(-2rem - 1rem);
+  border-block: 0.5rem solid transparent;
+  border-left: 0.6rem solid var(--ink);
+}

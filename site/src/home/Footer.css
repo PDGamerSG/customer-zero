@@ -1,0 +1,49 @@
+.footer {
+  --flap: clamp(7rem, 22vw, 20rem);
+  /* Room above the envelope for the open flap. */
+  padding-top: calc(var(--flap) * 0.6);
+  overflow: hidden;
+}
+
+.footer-envelope {
+  position: relative;
+  border-top: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+.footer-mouth {
+  height: var(--flap);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background-color: var(--sheet);
+}
+
+.footer-flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--flap);
+  overflow: visible;
+  fill: var(--sheet);
+  stroke: var(--ink);
+  stroke-width: 2;
+  transform-origin: top;
+}
+
+.footer-closing {
+  padding: var(--space-5) var(--space-3) var(--space-6);
+  font-size: clamp(2.75rem, 11.5vw, 12rem);
+  font-stretch: var(--display-stretch);
+  font-weight: 800;
+  line-height: var(--display-leading);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4) var(--space-3);
+}

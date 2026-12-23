@@ -1,0 +1,25 @@
+.wall {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.wall > h2 {
+  margin-bottom: 0;
+}
+
+.wall-button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-window);
+  background: var(--paper);
+  cursor: pointer;
+  transition: transform 160ms ease-out;
+}
+
+.wall-button:active {
+  transform: translateY(1px);
+}

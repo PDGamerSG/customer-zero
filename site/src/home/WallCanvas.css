@@ -1,0 +1,44 @@
+.wallcanvas {
+  position: relative;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.wallcanvas-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  cursor: pointer;
+}
+
+.wallcanvas-label {
+  position: absolute;
+  max-height: 3rem;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.wallcanvas-tip {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: min(16rem, 45vw);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-window);
+  background: var(--paper);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  transform: translate(0, calc(-100% - 8px));
+}
+
+.wallcanvas-tip.is-left {
+  transform: translate(calc(-100% + 1rem), calc(-100% - 8px));
+}

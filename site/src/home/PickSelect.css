@@ -1,0 +1,52 @@
+.pickselect {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pickselect-label {
+  font-weight: 600;
+}
+
+.pickselect-trigger {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-window);
+  background: var(--paper);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.pickselect-positioner {
+  z-index: 30;
+}
+
+.pickselect-popup {
+  max-width: var(--available-width);
+  max-height: min(20rem, var(--available-height));
+  overflow-y: auto;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-window);
+  background: var(--paper);
+  overscroll-behavior: contain;
+}
+
+.pickselect-item {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.pickselect-item[data-highlighted] {
+  background: var(--ink);
+  color: var(--paper);
+}

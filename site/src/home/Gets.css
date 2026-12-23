@@ -1,0 +1,21 @@
+.gets-row {
+  padding-block: var(--space-5);
+}
+
+.gets-line {
+  margin-bottom: var(--space-3);
+  font-size: var(--step-3);
+  font-stretch: var(--display-stretch);
+  font-weight: var(--display-weight);
+  line-height: 1.1;
+}
+
+.gets-text {
+  max-width: 38em;
+}
+
+.gets-closing {
+  max-width: 38em;
+  padding-top: var(--space-4);
+  font-size: var(--step-1);
+}
